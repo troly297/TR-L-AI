@@ -1,8 +1,21 @@
 import {
   AlignmentType,
   BorderStyle,
+  BuilderElement,
+  createMathAccentCharacter,
+  createMathBase,
   Document,
   HeadingLevel,
+  Math as DocxMath,
+  MathCurlyBrackets,
+  MathFraction,
+  MathRadical,
+  MathRoundBrackets,
+  MathRun,
+  MathSquareBrackets,
+  MathSubScript,
+  MathSubSuperScript,
+  MathSuperScript,
   Packer,
   Paragraph,
   ShadingType,
@@ -13,8 +26,14 @@ import {
   TextRun,
   VerticalAlign,
   WidthType,
+  type MathComponent,
 } from 'docx';
 import type { AssessmentCriterion, LessonPlan, Worksheet } from '../types/lessonPlan';
+import {
+  parseLatexToAst,
+  splitMathSegments,
+  type MathNode,
+} from './mathFormatting';
 
 const FONT_TNR = 'Times New Roman';
 const BORDER_COLOR = '64748B';
@@ -39,19 +58,183 @@ const dashedBorders = {
   right: { style: BorderStyle.DASHED, size: 6, color: BORDER_COLOR },
 };
 
-function p(
-  text: string,
-  options?: {
-    bold?: boolean;
-    italic?: boolean;
-    size?: number;
-    color?: string;
-    spaceAfter?: number;
-    spaceBefore?: number;
-    indentLeft?: number;
-    align?: (typeof AlignmentType)[keyof typeof AlignmentType];
+type ParagraphOptions = {
+  bold?: boolean;
+  italic?: boolean;
+  size?: number;
+  color?: string;
+  spaceAfter?: number;
+  spaceBefore?: number;
+  indentLeft?: number;
+  align?: (typeof AlignmentType)[keyof typeof AlignmentType];
+};
+
+function createMathVecAccent(children: MathComponent[]): MathComponent {
+  // Official Office MathML <m:acc><m:accPr><m:chr m:val="⃗"/></m:accPr><m:e>...</m:e></m:acc>
+  return new BuilderElement({
+    name: 'm:acc',
+    children: [
+      new BuilderElement({
+        name: 'm:accPr',
+        children: [createMathAccentCharacter({ accent: '\u20D7' })],
+      }),
+      createMathBase({ children }),
+    ],
+  }) as unknown as MathComponent;
+}
+
+function astNodesToDocxMath(nodes: MathNode[]): MathComponent[] {
+  const out: MathComponent[] = [];
+  for (const node of nodes) {
+    out.push(...astNodeToDocxMath(node));
   }
-) {
+  return out;
+}
+
+function astNodeToDocxMath(node: MathNode): MathComponent[] {
+  switch (node.type) {
+    case 'group':
+      return astNodesToDocxMath(node.children);
+    case 'text':
+      return node.value ? [new MathRun(node.value)] : [];
+    case 'vec': {
+      const base = astNodeToDocxMath(node.base);
+      return [createMathVecAccent(base.length > 0 ? base : [new MathRun(' ')])];
+    }
+    case 'frac': {
+      const num = astNodeToDocxMath(node.num);
+      const den = astNodeToDocxMath(node.den);
+      return [
+        new MathFraction({
+          numerator: num.length > 0 ? num : [new MathRun(' ')],
+          denominator: den.length > 0 ? den : [new MathRun(' ')],
+        }),
+      ];
+    }
+    case 'sqrt': {
+      const body = astNodeToDocxMath(node.body);
+      const degree = node.degree ? astNodeToDocxMath(node.degree) : undefined;
+      return [
+        new MathRadical({
+          children: body.length > 0 ? body : [new MathRun(' ')],
+          degree,
+        }),
+      ];
+    }
+    case 'sub': {
+      const base = astNodeToDocxMath(node.base);
+      const sub = astNodeToDocxMath(node.sub);
+      return [
+        new MathSubScript({
+          children: base.length > 0 ? base : [new MathRun(' ')],
+          subScript: sub.length > 0 ? sub : [new MathRun(' ')],
+        }),
+      ];
+    }
+    case 'sup': {
+      const base = astNodeToDocxMath(node.base);
+      const sup = astNodeToDocxMath(node.sup);
+      return [
+        new MathSuperScript({
+          children: base.length > 0 ? base : [new MathRun(' ')],
+          superScript: sup.length > 0 ? sup : [new MathRun(' ')],
+        }),
+      ];
+    }
+    case 'subsup': {
+      const base = astNodeToDocxMath(node.base);
+      const sub = astNodeToDocxMath(node.sub);
+      const sup = astNodeToDocxMath(node.sup);
+      return [
+        new MathSubSuperScript({
+          children: base.length > 0 ? base : [new MathRun(' ')],
+          subScript: sub.length > 0 ? sub : [new MathRun(' ')],
+          superScript: sup.length > 0 ? sup : [new MathRun(' ')],
+        }),
+      ];
+    }
+    case 'brackets': {
+      const inner = astNodesToDocxMath(node.body);
+      const safeInner = inner.length > 0 ? inner : [new MathRun(' ')];
+      if (node.open === '[' && node.close === ']') {
+        return [new MathSquareBrackets({ children: safeInner })];
+      }
+      if (node.open === '{' && node.close === '}') {
+        return [new MathCurlyBrackets({ children: safeInner })];
+      }
+      if (node.open === '(' && node.close === ')') {
+        return [new MathRoundBrackets({ children: safeInner })];
+      }
+      return [
+        ...(node.open ? [new MathRun(node.open)] : []),
+        ...safeInner,
+        ...(node.close ? [new MathRun(node.close)] : []),
+      ];
+    }
+  }
+}
+
+function texToDocxMath(tex: string): DocxMath {
+  const ast = parseLatexToAst(tex);
+  const children = astNodesToDocxMath(ast);
+  return new DocxMath({
+    children: children.length > 0 ? children : [new MathRun(tex)],
+  });
+}
+
+function buildInlineChildren(
+  text: string,
+  options?: ParagraphOptions
+): Array<TextRun | DocxMath> {
+  const segments = splitMathSegments(text || '');
+  if (segments.length === 0) {
+    return [
+      new TextRun({
+        text: '',
+        bold: options?.bold,
+        italics: options?.italic,
+        size: options?.size ?? 26,
+        color: options?.color ?? BODY_COLOR,
+        font: FONT_TNR,
+      }),
+    ];
+  }
+
+  return segments.map((seg) => {
+    if (seg.kind === 'text') {
+      return new TextRun({
+        text: seg.value,
+        bold: options?.bold,
+        italics: options?.italic,
+        size: options?.size ?? 26,
+        color: options?.color ?? BODY_COLOR,
+        font: FONT_TNR,
+      });
+    }
+    return texToDocxMath(seg.tex);
+  });
+}
+
+function p(text: string, options?: ParagraphOptions): Paragraph {
+  const trimmed = (text || '').trim();
+  const isPureDisplayMath =
+    trimmed.startsWith('$$') &&
+    trimmed.endsWith('$$') &&
+    trimmed.indexOf('$$', 2) === trimmed.length - 2;
+
+  if (isPureDisplayMath) {
+    const tex = trimmed.slice(2, -2).trim();
+    return new Paragraph({
+      alignment: AlignmentType.CENTER,
+      spacing: {
+        before: options?.spaceBefore ?? 60,
+        after: options?.spaceAfter ?? 80,
+        line: 276,
+      },
+      children: [texToDocxMath(tex)],
+    });
+  }
+
   return new Paragraph({
     alignment: options?.align,
     indent: options?.indentLeft ? { left: options.indentLeft } : undefined,
@@ -60,17 +243,69 @@ function p(
       after: options?.spaceAfter ?? 80,
       line: 276,
     },
-    children: [
-      new TextRun({
-        text: text || '',
-        bold: options?.bold,
-        italics: options?.italic,
-        size: options?.size ?? 26, // 13pt chuẩn Nghị định 30 & giáo án THPT
-        color: options?.color ?? BODY_COLOR,
-        font: FONT_TNR,
-      }),
-    ],
+    children: buildInlineChildren(text || '', options),
   });
+}
+
+function pMultiline(text: string, options?: ParagraphOptions): Paragraph[] {
+  const lines = (text || '').split('\n');
+  const out: Paragraph[] = [];
+  for (const rawLine of lines) {
+    const trimmed = rawLine.trim();
+    if (!trimmed) continue;
+    const isSubIndented = /^\s{2,}/.test(rawLine) || /^[a-d][.)]\s/.test(trimmed) || /^\+\s/.test(trimmed);
+    const baseIndent = options?.indentLeft ?? 0;
+    const indentLeft = isSubIndented ? Math.max(baseIndent, 360) : baseIndent || undefined;
+    out.push(
+      p(trimmed, {
+        ...options,
+        indentLeft,
+        spaceBefore: 24,
+        spaceAfter: 56,
+      })
+    );
+  }
+  return out.length > 0 ? out : [p('', options)];
+}
+
+function pLabeledMultiline(
+  label: string,
+  content: string,
+  options?: ParagraphOptions
+): Paragraph[] {
+  const lines = (content || '').split('\n').filter((l) => l.trim() !== '');
+  if (lines.length <= 1 && !content.includes('$$')) {
+    return [
+      new Paragraph({
+        alignment: options?.align ?? AlignmentType.BOTH,
+        indent: options?.indentLeft ? { left: options.indentLeft } : undefined,
+        spacing: {
+          before: options?.spaceBefore ?? 40,
+          after: options?.spaceAfter ?? 80,
+          line: 276,
+        },
+        children: [
+          new TextRun({
+            text: `${label} `,
+            bold: true,
+            size: options?.size ?? 26,
+            color: options?.color ?? BODY_COLOR,
+            font: FONT_TNR,
+          }),
+          ...buildInlineChildren(lines[0] || '', options),
+        ],
+      }),
+    ];
+  }
+
+  return [
+    p(label, { ...options, bold: true, spaceAfter: 30 }),
+    ...pMultiline(content, {
+      ...options,
+      indentLeft: (options?.indentLeft ?? 0) + 240,
+      align: options?.align ?? AlignmentType.BOTH,
+    }),
+  ];
 }
 
 function heading1(text: string) {
@@ -110,15 +345,7 @@ function dashItem(text: string, bold = false) {
     alignment: AlignmentType.BOTH,
     indent: { left: 280 },
     spacing: { before: 30, after: 50, line: 276 },
-    children: [
-      new TextRun({
-        text: `- ${text}`,
-        bold,
-        size: 26,
-        color: BODY_COLOR,
-        font: FONT_TNR,
-      }),
-    ],
+    children: buildInlineChildren(`- ${text}`, { bold }),
   });
 }
 
@@ -127,14 +354,7 @@ function plusItem(text: string) {
     alignment: AlignmentType.BOTH,
     indent: { left: 480 },
     spacing: { before: 20, after: 50, line: 276 },
-    children: [
-      new TextRun({
-        text: `+ ${text}`,
-        size: 26,
-        color: BODY_COLOR,
-        font: FONT_TNR,
-      }),
-    ],
+    children: buildInlineChildren(`+ ${text}`),
   });
 }
 
@@ -404,15 +624,17 @@ function buildWorksheetBlocks(ws: Worksheet, lessonTitle: string): Array<Paragra
       color: MUTED_COLOR,
     })
   );
-  blocks.push(p(`1. Mục tiêu: ${ws.objective}`, { align: AlignmentType.BOTH }));
-  blocks.push(p(`2. Hướng dẫn thực hiện: ${ws.instructions}`, { align: AlignmentType.BOTH }));
+  blocks.push(...pLabeledMultiline('1. Mục tiêu:', ws.objective, { align: AlignmentType.BOTH }));
+  blocks.push(...pLabeledMultiline('2. Hướng dẫn thực hiện:', ws.instructions, { align: AlignmentType.BOTH }));
   if (ws.cognitiveLevels && ws.cognitiveLevels.length > 0) {
     blocks.push(p(`Mức độ nhận thức: ${ws.cognitiveLevels.join(', ')}`, { size: 24, color: MUTED_COLOR }));
   }
   blocks.push(p('3. Nhiệm vụ học tập và câu hỏi:', { bold: true }));
-  ws.tasks.forEach((task, idx) =>
-    blocks.push(p(`Nhiệm vụ ${idx + 1}: ${task}`, { indentLeft: 240, align: AlignmentType.BOTH }))
-  );
+  ws.tasks.forEach((task, idx) => {
+    const hasPrefix = /^(Câu\s+\d+|Đề bài|[a-d][.)]|Nhiệm vụ\s+\d+)/i.test(task.trim());
+    const formatted = hasPrefix ? task : `Nhiệm vụ ${idx + 1}: ${task}`;
+    blocks.push(...pMultiline(formatted, { indentLeft: 240, align: AlignmentType.BOTH }));
+  });
 
   if (ws.dataTable && ws.dataTable.headers.length > 0) {
     blocks.push(p(`4. Bảng thu thập / xử lý dữ liệu: ${ws.dataTable.title}`, { bold: true }));
@@ -487,7 +709,7 @@ function buildWorksheetBlocks(ws: Worksheet, lessonTitle: string): Array<Paragra
     );
   }
 
-  blocks.push(p(`6. Sản phẩm cần hoàn thành: ${ws.expectedProduct}`, { bold: true, italic: true }));
+  blocks.push(...pLabeledMultiline('6. Sản phẩm cần hoàn thành:', ws.expectedProduct, { italic: true }));
   return blocks;
 }
 
@@ -564,7 +786,7 @@ export async function exportLessonPlanToDocx(plan: LessonPlan): Promise<void> {
       spaceAfter: 40,
     }),
     p(
-      `Môn học: ${plan.input.subject} · Lớp: ${plan.input.grade} · Bộ sách: ${plan.input.textbook} · Thời lượng: ${plan.input.periods} tiết`,
+      `Môn học: ${plan.input.subject} · Lớp: ${plan.input.grade} · Bộ sách: ${plan.input.textbook} · Thời lượng: ${plan.input.periods} tiết (${(plan.input.periods || 2) * 45} phút · 45 phút/tiết)`,
       {
         italic: true,
         size: 24,
@@ -582,13 +804,16 @@ export async function exportLessonPlanToDocx(plan: LessonPlan): Promise<void> {
 
   if (plan.curriculumVerificationNote) {
     children.push(
-      p(`Ghi chú chuẩn hóa kiến thức CT GDPT 2018: ${plan.curriculumVerificationNote}`, {
-        italic: true,
-        size: 24,
-        color: MUTED_COLOR,
-        align: AlignmentType.BOTH,
-        spaceBefore: 40,
-      })
+      ...pLabeledMultiline(
+        'Ghi chú chuẩn hóa kiến thức CT GDPT 2018:',
+        plan.curriculumVerificationNote,
+        {
+          italic: true,
+          size: 24,
+          color: MUTED_COLOR,
+          align: AlignmentType.BOTH,
+        }
+      )
     );
   }
 
@@ -649,6 +874,31 @@ export async function exportLessonPlanToDocx(plan: LessonPlan): Promise<void> {
           ],
         })
     ),
+    new TableRow({
+      children: [
+        makeCell([p('', { size: 23 })], 8, SUBHEADER_FILL),
+        makeCell(
+          [p(`Tổng thời lượng (${plan.input.periods} tiết × 45 phút)`, { bold: true, size: 23 })],
+          34,
+          SUBHEADER_FILL
+        ),
+        makeCell(
+          [p(`Chuẩn quy định: ${(plan.input.periods || 2) * 45} phút`, { italic: true, size: 22, color: MUTED_COLOR })],
+          44,
+          SUBHEADER_FILL
+        ),
+        makeCell(
+          [
+            p(
+              `${plan.activities.reduce((s, a) => s + (Number(a.durationMinutes) || 0), 0)} phút`,
+              { bold: true, size: 23, align: AlignmentType.CENTER }
+            ),
+          ],
+          14,
+          SUBHEADER_FILL
+        ),
+      ],
+    }),
   ];
   children.push(
     new Table({
@@ -671,9 +921,9 @@ export async function exportLessonPlanToDocx(plan: LessonPlan): Promise<void> {
         })
       );
     }
-    children.push(p(`a) Mục tiêu: ${act.objective}`, { align: AlignmentType.BOTH }));
-    children.push(p(`b) Nội dung: ${act.content}`, { align: AlignmentType.BOTH }));
-    children.push(p(`c) Sản phẩm học tập: ${act.learningProduct}`, { align: AlignmentType.BOTH }));
+    children.push(...pLabeledMultiline('a) Mục tiêu:', act.objective, { align: AlignmentType.BOTH }));
+    children.push(...pLabeledMultiline('b) Nội dung:', act.content, { align: AlignmentType.BOTH }));
+    children.push(...pLabeledMultiline('c) Sản phẩm học tập:', act.learningProduct, { align: AlignmentType.BOTH }));
     children.push(p('d) Tổ chức thực hiện:', { bold: true }));
 
     const rows: TableRow[] = [
@@ -696,11 +946,11 @@ export async function exportLessonPlanToDocx(plan: LessonPlan): Promise<void> {
                 ],
                 24
               ),
-              makeCell([p(step.teacherTask, { size: 23, align: AlignmentType.BOTH })], 38),
+              makeCell(pMultiline(step.teacherTask, { size: 23, align: AlignmentType.BOTH }), 38),
               makeCell(
                 [
-                  p(step.studentTask, { size: 23, align: AlignmentType.BOTH }),
-                  p(`Kết quả dự kiến: ${step.expectedOutcome}`, {
+                  ...pMultiline(step.studentTask, { size: 23, align: AlignmentType.BOTH }),
+                  ...pLabeledMultiline('Kết quả dự kiến:', step.expectedOutcome, {
                     italic: true,
                     size: 22,
                     color: MUTED_COLOR,
@@ -727,7 +977,8 @@ export async function exportLessonPlanToDocx(plan: LessonPlan): Promise<void> {
   children.push(heading1('IV. SẢN PHẨM HỌC TẬP VÀ PHIẾU HỌC TẬP'));
   children.push(heading2('4.1. Tổng hợp sản phẩm theo từng hoạt động'));
   plan.activities.forEach((act, idx) => {
-    children.push(dashItem(`${idx + 1}. ${act.title}: ${act.learningProduct}`));
+    children.push(p(`${idx + 1}. ${act.title}:`, { bold: true, indentLeft: 200 }));
+    children.push(...pMultiline(act.learningProduct, { indentLeft: 360, align: AlignmentType.BOTH }));
   });
   if (plan.worksheets.length > 0) {
     children.push(heading2('4.2. Bộ Phiếu học tập kèm theo'));
@@ -743,8 +994,8 @@ export async function exportLessonPlanToDocx(plan: LessonPlan): Promise<void> {
     plan.questionGroups.forEach((group) => {
       children.push(p(`${group.categoryLabel} (${group.cognitiveLevel})`, { bold: true }));
       group.questions.forEach((q, idx) => {
-        children.push(p(`Câu ${idx + 1}: ${q.prompt}`, { bold: true, align: AlignmentType.BOTH }));
-        children.push(dashItem(`Gợi ý trả lời: ${q.expectedAnswer}`));
+        children.push(...pLabeledMultiline(`Câu ${idx + 1}:`, q.prompt, { align: AlignmentType.BOTH }));
+        children.push(...pLabeledMultiline('- Gợi ý trả lời:', q.expectedAnswer, { indentLeft: 280, align: AlignmentType.BOTH }));
       });
     });
   }
@@ -833,7 +1084,7 @@ export async function exportAssessmentToDocx(
     if (suite.multipleChoice.length > 0) {
       children.push(heading1('I. CÂU HỎI TRẮC NGHIỆM NHIỀU LỰA CHỌN'));
       suite.multipleChoice.forEach((q, idx) => {
-        children.push(p(`Câu ${idx + 1}: ${q.prompt}`, { bold: true, align: AlignmentType.BOTH }));
+        children.push(...pLabeledMultiline(`Câu ${idx + 1}:`, q.prompt, { bold: true, align: AlignmentType.BOTH }));
         q.options.forEach((opt, oIdx) => {
           const letter = ['A', 'B', 'C', 'D'][oIdx] || String(oIdx + 1);
           children.push(p(`${letter}. ${opt}`, { indentLeft: 280 }));
@@ -841,12 +1092,16 @@ export async function exportAssessmentToDocx(
         if (includeTeacherAnswers) {
           const correctLetter = ['A', 'B', 'C', 'D'][q.correctIndex] || '';
           children.push(
-            p(`=> Đáp án đúng: ${correctLetter}. Giải thích: ${q.explanation}`, {
-              italic: true,
-              size: 24,
-              color: RUBRIC_NAVY,
-              align: AlignmentType.BOTH,
-            })
+            ...pLabeledMultiline(
+              `=> Đáp án đúng: ${correctLetter}. Giải thích:`,
+              q.explanation,
+              {
+                italic: true,
+                size: 24,
+                color: RUBRIC_NAVY,
+                align: AlignmentType.BOTH,
+              }
+            )
           );
         }
       });
@@ -855,12 +1110,12 @@ export async function exportAssessmentToDocx(
     if (suite.trueFalse.length > 0) {
       children.push(heading1('II. CÂU HỎI ĐÚNG – SAI'));
       suite.trueFalse.forEach((q, idx) => {
-        children.push(p(`Câu ${idx + 1}: ${q.contextPrompt}`, { bold: true, align: AlignmentType.BOTH }));
+        children.push(...pLabeledMultiline(`Câu ${idx + 1}:`, q.contextPrompt, { bold: true, align: AlignmentType.BOTH }));
         q.statements.forEach((st) => {
           children.push(p(`${st.label}) ${st.statement}`, { indentLeft: 280, align: AlignmentType.BOTH }));
           if (includeTeacherAnswers) {
             children.push(
-              p(`=> ${st.isTrue ? 'Đúng' : 'Sai'}. ${st.explanation}`, {
+              ...pLabeledMultiline(`=> ${st.isTrue ? 'Đúng' : 'Sai'}.`, st.explanation, {
                 italic: true,
                 size: 24,
                 indentLeft: 420,
@@ -876,10 +1131,10 @@ export async function exportAssessmentToDocx(
     if (suite.shortAnswer.length > 0) {
       children.push(heading1('III. CÂU HỎI TRẢ LỜI NGẮN'));
       suite.shortAnswer.forEach((q, idx) => {
-        children.push(p(`Câu ${idx + 1}: ${q.prompt}`, { bold: true, align: AlignmentType.BOTH }));
+        children.push(...pLabeledMultiline(`Câu ${idx + 1}:`, q.prompt, { bold: true, align: AlignmentType.BOTH }));
         if (includeTeacherAnswers) {
           children.push(
-            p(`=> Đáp án: ${q.expectedAnswer} (${q.scoringNote})`, {
+            ...pLabeledMultiline('=> Đáp án:', `${q.expectedAnswer}\n${q.scoringNote}`, {
               italic: true,
               size: 24,
               color: RUBRIC_NAVY,
@@ -892,11 +1147,11 @@ export async function exportAssessmentToDocx(
     if (suite.phenomenonExplanation.length > 0) {
       children.push(heading1('IV. CÂU HỎI GIẢI THÍCH HIỆN TƯỢNG VẬT LÍ'));
       suite.phenomenonExplanation.forEach((q, idx) => {
-        children.push(p(`Câu ${idx + 1}: ${q.prompt}`, { bold: true, align: AlignmentType.BOTH }));
+        children.push(...pLabeledMultiline(`Câu ${idx + 1}:`, q.prompt, { bold: true, align: AlignmentType.BOTH }));
         if (includeTeacherAnswers) {
           children.push(dashItem(`Kiến thức trọng tâm: ${q.keyPhysicsConcepts}`));
           children.push(
-            p(`+ Gợi ý trả lời: ${q.expectedAnswer}`, {
+            ...pLabeledMultiline('+ Gợi ý trả lời:', q.expectedAnswer, {
               italic: true,
               size: 24,
               indentLeft: 420,
@@ -911,11 +1166,11 @@ export async function exportAssessmentToDocx(
     if (suite.realWorldApplication.length > 0) {
       children.push(heading1('V. CÂU HỎI VẬN DỤNG THỰC TIỄN'));
       suite.realWorldApplication.forEach((q, idx) => {
-        children.push(p(`Câu ${idx + 1}: ${q.prompt}`, { bold: true, align: AlignmentType.BOTH }));
+        children.push(...pLabeledMultiline(`Câu ${idx + 1}:`, q.prompt, { bold: true, align: AlignmentType.BOTH }));
         if (includeTeacherAnswers) {
           children.push(dashItem(`Kiến thức trọng tâm: ${q.keyPhysicsConcepts}`));
           children.push(
-            p(`+ Gợi ý trả lời: ${q.expectedAnswer}`, {
+            ...pLabeledMultiline('+ Gợi ý trả lời:', q.expectedAnswer, {
               italic: true,
               size: 24,
               indentLeft: 420,

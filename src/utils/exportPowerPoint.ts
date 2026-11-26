@@ -1,28 +1,108 @@
 import pptxgen from 'pptxgenjs';
 import type { LessonPlan } from '../types/lessonPlan';
+import {
+  buildLessonSlideDeck,
+  type DeckDiagramType,
+  type DeckSlide,
+} from './slideDeckModel';
+import type { WarmupGameType } from './warmupGames';
+import { formatMathTextToPlain, splitTextToPptxRuns } from './mathFormatting';
 
-// Urban Architectural Editorial Palette
-const URBAN = {
-  charcoal: '0F172A',     // Deep Urban Charcoal
-  slateDark: '1E293B',    // Concrete Slate
-  steel: '334155',        // Structural Steel
-  muted: '64748B',        // Secondary Text
-  sky: '0284C7',          // Architectural Sky Accent
-  skyDark: '0369A1',      // Deep Sky
-  skySoft: 'F0F9FF',      // Sky Tint
-  amber: 'D97706',        // Urban Signal Amber
-  amberSoft: 'FFFBEB',    // Amber Tint
-  emerald: '059669',      // Structural Emerald
-  emeraldSoft: 'ECFDF5',  // Emerald Tint
-  crimson: 'DC2626',      // Level 1 Signal
-  crimsonSoft: 'FEF2F2',  // Level 1 Tint
-  concrete: 'F8FAFC',     // Architectural Concrete
-  border: 'CBD5E1',       // Crisp Hairline
+const FONT_SERIF = 'Times New Roman';
+
+function addMathText(
+  slide: pptxgen.Slide,
+  rawText: string,
+  options: pptxgen.TextPropsOptions
+) {
+  if (!rawText || !rawText.includes('$')) {
+    slide.addText(rawText, options);
+    return;
+  }
+  const runs = splitTextToPptxRuns(rawText);
+  const pptxRuns: pptxgen.TextProps[] = runs.map((r) => ({
+    text: r.text,
+    options: {
+      fontFace: options.fontFace ?? FONT_SERIF,
+      fontSize: options.fontSize,
+      color: options.color,
+      bold: r.bold ?? options.bold,
+      italic: r.italic ?? options.italic,
+      subscript: r.subscript,
+      superscript: r.superscript,
+    },
+  }));
+  slide.addText(pptxRuns, options);
+}
+
+// Faithful Pedagogical Presentation Palette matching the provided Thao giảng PowerPoint template
+const PALETTE = {
+  // Cream Grid ("Lật mảnh ghép" & "Truy tìm mật mã" MCQ)
+  creamBg: 'FEFCE8',
+  creamGrid: 'E8D5A3',
+  coralTitle: 'EE7660',
+  coralBtn: 'EE6C4D',
+  coralLetter: 'F28B99',
+  coralBorder: 'E87A7A',
+  puzzlePink: 'F99BC0',
+  puzzleOrange: 'FCA854',
+  grassGreen: '84CC16',
+  sunYellow: 'FDE047',
+
+  // Navy Wave Phenomenon & Giải đáp
+  skyHookBg: 'DCEBFB',
+  navyWave: '1B3C73',
+  creamCard: 'FAF8F0',
+  creamCardBorder: 'E5E0CC',
+  highlightYellow: 'FEF08A',
+  highlightBlue: '1D63B8',
+
+  // Sky-to-Mint Lotus Slides
+  lotusBg: 'E2F8FA',
+  lotusMint: 'D1FAE5',
+  bevelBlue: '3B76D1',
+  bevelBlueDark: '1D4A9A',
+  iceBlue: 'E0F2FE',
+  royalBlue: '3B82F6',
+  limeOctagon: '84CC16',
+  greenOctagon: '16A34A',
+  lotusPink: 'F9A8D4',
+  lotusGreen: '86EFAC',
+
+  // Plaid Worksheet Double Frame
+  plaidBg: 'FAF6EA',
+  plaidGrid: 'EADFC2',
+  brownFrame: '5C4033',
+  greenDash: '94B47C',
+
+  // Scenic Cover
+  coverBg: 'DFF1FD',
+  coverTab: 'EFE6B8',
+  coverTabText: '3F1D0B',
+  coverRed: 'B91C1C',
+  coverBlue: '0284C7',
+
+  // Semantic & Text
   white: 'FFFFFF',
+  ink: '0F172A',
+  slate: '334155',
+  muted: '64748B',
+  crimson: 'DC2626',
+  crimsonSoft: 'FEF2F2',
+  emerald: '16A34A',
+  emeraldSoft: 'ECFDF5',
+  skySoft: 'EFF6FF',
+  skyBorder: 'BFDBFE',
+  cobalt: '1E3A8A',
+  cobaltMid: '1D4ED8',
+  teal: '0F766E',
+  tealSoft: 'F0FDFA',
+  tealBorder: '99F6E4',
+  amber: 'B45309',
+  amberSoft: 'FFFBEB',
+  amberBorder: 'FDE68A',
+  hairline: 'CBD5E1',
 };
-
-const FONT_SANS = 'Segoe UI';
-const FONT_MONO = 'Consolas';
 
 function slugifyFileName(raw: string): string {
   return (raw || 'vat-li-thpt')
@@ -33,1162 +113,1580 @@ function slugifyFileName(raw: string): string {
     .replace(/^-|-$/g, '');
 }
 
-function cleanBullet(text: string, maxLen = 180): string {
-  const cleaned = (text || '').replace(/\s+/g, ' ').trim();
-  if (cleaned.length <= maxLen) return cleaned;
-  return cleaned.slice(0, maxLen - 1).trimEnd() + '…';
+function drawCreamGridChrome(
+  slide: pptxgen.Slide,
+  slideNum: number,
+  variant: 'cover' | 'rules' | 'board' | 'question'
+) {
+  slide.background = { color: PALETTE.creamBg };
+
+  // Subtle square grid lines matching PDF pages 2–10 & 41–43
+  for (let gx = 1.1; gx < 13.0; gx += 1.1) {
+    slide.addShape('line', {
+      x: gx,
+      y: 0,
+      w: 0,
+      h: 7.5,
+      line: { color: PALETTE.creamGrid, width: 0.45 },
+    });
+  }
+  for (let gy = 1.1; gy < 7.2; gy += 1.1) {
+    slide.addShape('line', {
+      x: 0,
+      y: gy,
+      w: 13.33,
+      h: 0,
+      line: { color: PALETTE.creamGrid, width: 0.45 },
+    });
+  }
+
+  // Cute smiling Sun circle
+  const sunX = variant === 'rules' ? 11.75 : 0.35;
+  slide.addShape('ellipse', {
+    x: sunX,
+    y: 0.25,
+    w: 0.88,
+    h: 0.88,
+    fill: { color: PALETTE.sunYellow },
+  });
+
+  // Green grass strip along bottom for board & question slides
+  if (variant === 'board' || variant === 'question') {
+    slide.addShape('rect', {
+      x: 0,
+      y: 7.05,
+      w: 13.33,
+      h: 0.45,
+      fill: { color: PALETTE.grassGreen },
+    });
+  }
+
+  slide.addText(`${slideNum}`, {
+    x: 12.2,
+    y: 7.08,
+    w: 0.9,
+    h: 0.3,
+    align: 'right',
+    fontFace: FONT_SERIF,
+    fontSize: 12,
+    bold: true,
+    color: PALETTE.slate,
+  });
 }
 
-function addUrbanChrome(
+function drawSkyLotusChrome(
   slide: pptxgen.Slide,
-  grade: string,
-  lessonTitle: string,
-  sectionTag: string,
-  slideTitle: string,
-  pageNumber: number
+  lessonBanner: string,
+  slideNum: number
 ) {
-  // Architectural top rail
+  slide.background = { color: PALETTE.lotusBg };
+
+  // Bottom mint tint band & subtle lotus accents
   slide.addShape('rect', {
     x: 0,
-    y: 0,
+    y: 6.35,
     w: 13.33,
-    h: 0.44,
-    fill: { color: URBAN.charcoal },
+    h: 1.15,
+    fill: { color: PALETTE.lotusMint },
   });
-  slide.addShape('rect', {
-    x: 0,
-    y: 0.44,
-    w: 13.33,
-    h: 0.04,
-    fill: { color: URBAN.sky },
+  slide.addShape('ellipse', {
+    x: -0.35,
+    y: 6.55,
+    w: 2.3,
+    h: 0.9,
+    fill: { color: PALETTE.lotusGreen },
   });
-  slide.addText(`VẬT LÍ ${grade} · GDPT 2018 · ${sectionTag.toUpperCase()}`, {
-    x: 0.55,
-    y: 0.08,
-    w: 7.4,
-    h: 0.28,
-    fontFace: FONT_SANS,
-    fontSize: 10.5,
-    bold: true,
-    color: URBAN.white,
-  });
-  slide.addText(cleanBullet(lessonTitle, 52), {
-    x: 7.5,
-    y: 0.08,
-    w: 5.25,
-    h: 0.28,
-    align: 'right',
-    fontFace: FONT_SANS,
-    fontSize: 10,
-    color: 'BAE6FD',
+  slide.addShape('ellipse', {
+    x: 11.38,
+    y: 6.55,
+    w: 2.3,
+    h: 0.9,
+    fill: { color: PALETTE.lotusGreen },
   });
 
-  // Slide Title + Urban Architectural Rule
+  // Centered 3D beveled royal-blue top header banner (PDF pages 15–21, 26, 31–32)
   slide.addShape('rect', {
-    x: 0.55,
-    y: 0.7,
-    w: 0.09,
-    h: 0.46,
-    fill: { color: URBAN.amber },
+    x: 1.68,
+    y: 0.08,
+    w: 9.97,
+    h: 0.62,
+    fill: { color: PALETTE.bevelBlueDark },
   });
-  slide.addText(slideTitle, {
-    x: 0.74,
-    y: 0.66,
-    w: 11.9,
-    h: 0.54,
-    fontFace: FONT_SANS,
-    fontSize: 20,
+  slide.addShape('rect', {
+    x: 1.65,
+    y: 0.02,
+    w: 9.97,
+    h: 0.6,
+    fill: { color: PALETTE.bevelBlue },
+  });
+  slide.addText(lessonBanner, {
+    x: 1.85,
+    y: 0.04,
+    w: 9.57,
+    h: 0.56,
+    align: 'center',
+    valign: 'middle',
+    fontFace: FONT_SERIF,
+    fontSize: 17,
     bold: true,
-    color: URBAN.charcoal,
-  });
-  slide.addShape('rect', {
-    x: 0.55,
-    y: 1.24,
-    w: 12.23,
-    h: 0.015,
-    fill: { color: URBAN.border },
+    color: PALETTE.white,
   });
 
-  // Minimal Urban Footer
-  slide.addShape('rect', {
-    x: 0.55,
-    y: 7.0,
-    w: 12.23,
-    h: 0.012,
-    fill: { color: URBAN.border },
-  });
-  slide.addText('Kế hoạch bài dạy Vật lí THPT · Thiết kế theo Công văn 5512', {
-    x: 0.55,
-    y: 7.06,
-    w: 9.8,
-    h: 0.26,
-    fontFace: FONT_SANS,
-    fontSize: 9.5,
-    color: URBAN.muted,
-  });
-  slide.addShape('rect', {
+  slide.addText(`${slideNum}`, {
     x: 12.2,
     y: 7.04,
-    w: 0.58,
-    h: 0.28,
-    fill: { color: URBAN.charcoal },
-  });
-  slide.addText(String(pageNumber).padStart(2, '0'), {
-    x: 12.2,
-    y: 7.05,
-    w: 0.58,
-    h: 0.26,
-    align: 'center',
-    fontFace: FONT_MONO,
-    fontSize: 10,
+    w: 0.85,
+    h: 0.32,
+    align: 'right',
+    fontFace: FONT_SERIF,
+    fontSize: 13,
     bold: true,
-    color: URBAN.white,
+    color: PALETTE.slate,
   });
 }
 
-function addHorizontalConnector(
+function drawPlaidWorksheetChrome(slide: pptxgen.Slide, slideNum: number) {
+  slide.background = { color: PALETTE.plaidBg };
+
+  for (let gx = 0.8; gx < 13.0; gx += 0.95) {
+    slide.addShape('line', {
+      x: gx,
+      y: 0,
+      w: 0,
+      h: 7.5,
+      line: { color: PALETTE.plaidGrid, width: 0.5 },
+    });
+  }
+  for (let gy = 0.8; gy < 7.2; gy += 0.95) {
+    slide.addShape('line', {
+      x: 0,
+      y: gy,
+      w: 13.33,
+      h: 0,
+      line: { color: PALETTE.plaidGrid, width: 0.5 },
+    });
+  }
+
+  // Outer brown frame + inner green dashed frame (PDF pages 23–25, 33–38)
+  slide.addShape('rect', {
+    x: 0.62,
+    y: 0.38,
+    w: 12.09,
+    h: 6.72,
+    fill: { color: PALETTE.white },
+    line: { color: PALETTE.brownFrame, width: 2 },
+  });
+  slide.addShape('rect', {
+    x: 0.78,
+    y: 0.52,
+    w: 11.77,
+    h: 6.44,
+    fill: { color: PALETTE.white },
+    line: { color: PALETTE.greenDash, width: 1.8, dashType: 'dash' },
+  });
+
+  slide.addText(`${slideNum}`, {
+    x: 6.1,
+    y: 7.12,
+    w: 1.13,
+    h: 0.28,
+    align: 'center',
+    fontFace: FONT_SERIF,
+    fontSize: 12,
+    color: PALETTE.slate,
+  });
+}
+
+function drawNavyWaveChrome(
   slide: pptxgen.Slide,
+  slideNum: number,
+  topBadge?: string
+) {
+  slide.background = { color: PALETTE.skyHookBg };
+
+  // Bottom dark navy wave bar
+  slide.addShape('wave', {
+    x: -0.2,
+    y: 6.45,
+    w: 13.73,
+    h: 1.25,
+    fill: { color: PALETTE.navyWave },
+  });
+
+  // Cream rounded center card
+  slide.addShape('roundRect', {
+    x: 1.2,
+    y: 0.95,
+    w: 10.93,
+    h: 5.25,
+    rectRadius: 0.24,
+    fill: { color: PALETTE.creamCard },
+    line: { color: PALETTE.creamCardBorder, width: 1.2 },
+  });
+
+  if (topBadge) {
+    slide.addShape('roundRect', {
+      x: 4.5,
+      y: 0.56,
+      w: 4.33,
+      h: 0.76,
+      rectRadius: 0.35,
+      rotate: -3,
+      fill: { color: PALETTE.navyWave },
+    });
+    slide.addText(topBadge, {
+      x: 4.5,
+      y: 0.56,
+      w: 4.33,
+      h: 0.76,
+      align: 'center',
+      valign: 'middle',
+      rotate: -3,
+      fontFace: FONT_SERIF,
+      fontSize: 23,
+      bold: true,
+      italic: true,
+      color: PALETTE.white,
+    });
+  }
+
+  slide.addText(`${slideNum}`, {
+    x: 12.2,
+    y: 7.05,
+    w: 0.85,
+    h: 0.3,
+    align: 'right',
+    fontFace: FONT_SERIF,
+    fontSize: 12,
+    bold: true,
+    color: 'DBEAFE',
+  });
+}
+
+function drawCoralMcqLayout(
+  slide: pptxgen.Slide,
+  questionLabel: string,
+  prompt: string,
+  options: string[],
+  correctIndex: number,
+  explanation: string
+) {
+  // Red-dashed centered question box
+  slide.addShape('roundRect', {
+    x: 1.35,
+    y: 0.42,
+    w: 10.63,
+    h: 1.85,
+    rectRadius: 0.16,
+    fill: { color: PALETTE.white },
+    line: { color: PALETTE.crimson, width: 2, dashType: 'dash' },
+  });
+  addMathText(slide, `${questionLabel} ${prompt}`, {
+    x: 1.65,
+    y: 0.52,
+    w: 10.03,
+    h: 1.65,
+    align: 'center',
+    valign: 'middle',
+    fontFace: FONT_SERIF,
+    fontSize: 18.5,
+    bold: true,
+    color: PALETTE.ink,
+  });
+
+  const letters = ['A', 'B', 'C', 'D'];
+  options.slice(0, 4).forEach((opt, idx) => {
+    const col = idx % 2;
+    const row = Math.floor(idx / 2);
+    const ox = 1.05 + col * 5.95;
+    const oy = 2.68 + row * 1.95;
+    const isCorrect = idx === correctIndex;
+
+    slide.addShape('roundRect', {
+      x: ox + 0.35,
+      y: oy,
+      w: 5.25,
+      h: 1.48,
+      rectRadius: 0.18,
+      fill: { color: PALETTE.white },
+      line: { color: isCorrect ? PALETTE.grassGreen : PALETTE.coralBorder, width: isCorrect ? 2.2 : 1.8 },
+    });
+
+    // Overlapping chunky coral-pink letter badge
+    slide.addShape('roundRect', {
+      x: ox,
+      y: oy + 0.22,
+      w: 0.92,
+      h: 1.04,
+      rectRadius: 0.22,
+      fill: { color: PALETTE.coralLetter },
+      line: { color: PALETTE.white, width: 2 },
+    });
+    slide.addText(letters[idx], {
+      x: ox,
+      y: oy + 0.22,
+      w: 0.92,
+      h: 1.04,
+      align: 'center',
+      valign: 'middle',
+      fontFace: FONT_SERIF,
+      fontSize: 30,
+      bold: true,
+      color: PALETTE.white,
+    });
+
+    addMathText(slide, opt, {
+      x: ox + 1.04,
+      y: oy + 0.12,
+      w: 3.85,
+      h: 1.24,
+      valign: 'middle',
+      fontFace: FONT_SERIF,
+      fontSize: 15,
+      color: PALETTE.ink,
+    });
+
+    slide.addText(isCorrect ? '✓' : '✕', {
+      x: ox + 4.92,
+      y: oy + 0.25,
+      w: 0.62,
+      h: 0.95,
+      align: 'center',
+      valign: 'middle',
+      fontFace: FONT_SERIF,
+      fontSize: 28,
+      bold: true,
+      color: isCorrect ? PALETTE.grassGreen : PALETTE.crimson,
+    });
+  });
+
+  if (explanation) {
+    addMathText(slide, `Giải thích: ${explanation}`, {
+      x: 1.1,
+      y: 6.45,
+      w: 11.13,
+      h: 0.45,
+      align: 'center',
+      fontFace: FONT_SERIF,
+      fontSize: 13.5,
+      italic: true,
+      color: PALETTE.teal,
+    });
+  }
+}
+
+function drawPhysicsDiagram(
+  slide: pptxgen.Slide,
+  type: DeckDiagramType,
   x: number,
   y: number,
   w: number,
-  color = URBAN.sky
+  h: number,
+  caption?: string
 ) {
-  slide.addShape('rect', {
+  slide.addShape('roundRect', {
     x,
     y,
-    w: w - 0.1,
-    h: 0.035,
-    fill: { color },
+    w,
+    h,
+    rectRadius: 0.1,
+    fill: { color: PALETTE.white },
+    line: { color: PALETTE.skyBorder, width: 1.2 },
   });
-  slide.addShape('triangle', {
-    x: x + w - 0.14,
-    y: y - 0.06,
-    w: 0.14,
-    h: 0.16,
-    rotate: 90,
-    fill: { color },
-  });
-}
 
-export function createLessonPlanPresentation(plan: LessonPlan): pptxgen {
-  const pres = new pptxgen();
-  pres.layout = 'LAYOUT_WIDE'; // 13.33 x 7.5 in
-  pres.title = plan.title;
-  pres.subject = `Vật lí ${plan.input.grade}`;
+  const cx = x + w / 2;
+  const cy = y + h * 0.46;
 
-  const lessonName = plan.input.lessonTitle || plan.title;
-  const grade = plan.input.grade;
-  const methodsList =
-    plan.input.teachingMethods && plan.input.teachingMethods.length > 0
-      ? plan.input.teachingMethods.join(' · ')
-      : 'Dạy học giải quyết vấn đề · Thực nghiệm';
-
-  // =========================================================================
-  // SLIDE 1: URBAN ARCHITECTURAL COVER (Asymmetric Grid + Geometric Accent)
-  // =========================================================================
-  const s1 = pres.addSlide();
-  s1.background = { color: URBAN.concrete };
-
-  // Left vertical architectural monolith column
-  s1.addShape('rect', { x: 0, y: 0, w: 3.4, h: 7.5, fill: { color: URBAN.charcoal } });
-  s1.addShape('rect', { x: 3.4, y: 0, w: 0.1, h: 7.5, fill: { color: URBAN.sky } });
-  s1.addShape('rect', { x: 0.55, y: 0.8, w: 1.6, h: 0.06, fill: { color: URBAN.amber } });
-
-  // Architectural geometric wireframe stripes on left column
-  for (let i = 0; i < 4; i++) {
-    s1.addShape('rect', {
-      x: 0.55,
-      y: 5.15 + i * 0.36,
-      w: 2.3 - i * 0.35,
-      h: 0.14,
-      fill: { color: i === 0 ? URBAN.sky : URBAN.slateDark },
+  if (type === 'pole_vault') {
+    slide.addShape('rect', {
+      x: x + 0.14,
+      y: y + h - 0.56,
+      w: w - 0.28,
+      h: 0.42,
+      fill: { color: PALETTE.grassGreen },
     });
-  }
-
-  s1.addText(`VẬT LÍ\nLỚP ${grade}`, {
-    x: 0.55,
-    y: 1.05,
-    w: 2.4,
-    h: 1.4,
-    fontFace: FONT_SANS,
-    fontSize: 32,
-    bold: true,
-    color: URBAN.white,
-    lineSpacingMultiple: 1.08,
-  });
-  s1.addText('CHƯƠNG TRÌNH GDPT 2018\nCÔNG VĂN 5512', {
-    x: 0.55,
-    y: 2.55,
-    w: 2.4,
-    h: 0.7,
-    fontFace: FONT_SANS,
-    fontSize: 10.5,
-    bold: true,
-    color: '94A3B8',
-    lineSpacingMultiple: 1.3,
-  });
-
-  // Right Main Content Area
-  s1.addText('BÀI GIẢNG TRÌNH CHIẾU THEO ĐỊNH HƯỚNG PHÁT TRIỂN NĂNG LỰC', {
-    x: 4.1,
-    y: 0.9,
-    w: 8.6,
-    h: 0.32,
-    fontFace: FONT_SANS,
-    fontSize: 11,
-    bold: true,
-    color: URBAN.sky,
-  });
-  s1.addText(lessonName.toUpperCase(), {
-    x: 4.1,
-    y: 1.35,
-    w: 8.6,
-    h: 1.65,
-    fontFace: FONT_SANS,
-    fontSize: 31,
-    bold: true,
-    color: URBAN.charcoal,
-    valign: 'middle',
-  });
-
-  // Architectural Specification Card
-  s1.addShape('rect', {
-    x: 4.1,
-    y: 3.3,
-    w: 8.6,
-    h: 2.7,
-    fill: { color: URBAN.white },
-    line: { color: URBAN.border, width: 1.2 },
-  });
-  s1.addShape('rect', { x: 4.1, y: 3.3, w: 0.08, h: 2.7, fill: { color: URBAN.charcoal } });
-  s1.addText(
-    [
-      { text: 'BỘ SÁCH GIÁO KHOA: ', options: { bold: true, color: URBAN.skyDark } },
-      { text: `${plan.input.textbook}   |   `, options: { color: URBAN.charcoal } },
-      { text: 'THỜI LƯỢNG: ', options: { bold: true, color: URBAN.skyDark } },
-      { text: `${plan.input.periods} tiết\n\n`, options: { color: URBAN.charcoal } },
-      { text: 'PHƯƠNG PHÁP CHỦ ĐẠO: ', options: { bold: true, color: URBAN.amber } },
-      { text: `${cleanBullet(methodsList, 120)}\n\n`, options: { color: URBAN.slateDark } },
-      { text: 'TRỌNG TÂM KIẾN THỨC: ', options: { bold: true, color: URBAN.skyDark } },
-      {
-        text: cleanBullet(
-          plan.objectives.knowledge.slice(0, 3).join(' · ') || plan.input.coreKnowledge,
-          210
-        ),
-        options: { color: URBAN.steel },
-      },
-    ],
-    {
-      x: 4.42,
-      y: 3.5,
-      w: 8.0,
-      h: 2.3,
-      fontFace: FONT_SANS,
-      fontSize: 13.5,
-      lineSpacingMultiple: 1.28,
-    }
-  );
-
-  s1.addText('Trình bày theo sơ đồ tư duy trực quan · Phong cách thành thị', {
-    x: 4.1,
-    y: 6.45,
-    w: 8.6,
-    h: 0.3,
-    fontFace: FONT_SANS,
-    fontSize: 11,
-    italic: true,
-    color: URBAN.muted,
-  });
-
-  // =========================================================================
-  // SLIDE 2: SƠ ĐỒ TÌNH HUỐNG XUẤT PHÁT -> MÂU THUẪN -> CÂU HỎI TRUNG TÂM
-  // =========================================================================
-  const s2 = pres.addSlide();
-  s2.background = { color: URBAN.concrete };
-  addUrbanChrome(
-    s2,
-    grade,
-    lessonName,
-    'Pha 1 · Khởi động',
-    'I. SƠ ĐỒ TÌNH HUỐNG XUẤT PHÁT & VẤN ĐỀ NGHIÊN CỨU',
-    2
-  );
-
-  const sit = plan.problematicSituation;
-  const act1 = plan.activities[0];
-
-  const flowNodes = [
-    {
-      step: '01',
-      title: 'BỐI CẢNH THỰC TIỄN',
-      accent: URBAN.sky,
-      bg: URBAN.white,
-      body: cleanBullet(sit?.scenario || act1?.content || 'Quan sát hiện tượng thực tiễn mở đầu bài học.', 250),
-    },
-    {
-      step: '02',
-      title: 'MÂU THUẪN & GIẢ THUYẾT',
-      accent: URBAN.amber,
-      bg: URBAN.amberSoft,
-      body: cleanBullet(
-        sit?.studentHypotheses?.slice(0, 2).join(' · ') ||
-          sit?.transitionToExperiment ||
-          'Kiến thức cũ chưa giải thích trọn vẹn cơ chế vật lí → Học sinh đề xuất dự đoán ban đầu.',
-        250
-      ),
-    },
-    {
-      step: '03',
-      title: 'CÂU HỎI TRUNG TÂM',
-      accent: URBAN.charcoal,
-      bg: URBAN.skySoft,
-      body: cleanBullet(
-        sit?.drivingQuestion ||
-          plan.questionGroups[0]?.questions[0]?.prompt ||
-          act1?.objective ||
-          'Quy luật vật lí nào chi phối hiện tượng trên và kiểm chứng ra sao?',
-        250
-      ),
-    },
-  ];
-
-  flowNodes.forEach((node, idx) => {
-    const nx = 0.55 + idx * 4.22;
-    const nw = 3.76;
-    const ny = 1.65;
-    const nh = 4.95;
-
-    s2.addShape('rect', {
-      x: nx,
-      y: ny,
-      w: nw,
-      h: nh,
-      fill: { color: node.bg },
-      line: { color: URBAN.border, width: 1.2 },
-    });
-    s2.addShape('rect', { x: nx, y: ny, w: nw, h: 0.56, fill: { color: node.accent } });
-    s2.addText(`${node.step} · ${node.title}`, {
-      x: nx + 0.18,
-      y: ny + 0.1,
-      w: nw - 0.36,
-      h: 0.36,
-      fontFace: FONT_SANS,
-      fontSize: 12.5,
+    slide.addShape('rect', { x: x + w * 0.16, y: y + 0.5, w: 0.06, h: h - 1.06, fill: { color: '475569' } });
+    slide.addShape('rect', { x: x + w * 0.42, y: y + 0.5, w: 0.06, h: h - 1.06, fill: { color: '475569' } });
+    slide.addShape('line', { x: x + w * 0.15, y: y + 0.62, w: w * 0.29, h: 0, line: { color: PALETTE.crimson, width: 2.5 } });
+    slide.addText('Nhảy sào: 6,31 m', {
+      x: x + w * 0.06,
+      y: y + 0.18,
+      w: w * 0.42,
+      h: 0.32,
+      align: 'center',
+      fontFace: FONT_SERIF,
+      fontSize: 11.5,
       bold: true,
-      color: URBAN.white,
+      color: PALETTE.crimson,
     });
-    s2.addText(node.body, {
-      x: nx + 0.22,
-      y: ny + 0.8,
-      w: nw - 0.44,
-      h: nh - 1.05,
-      fontFace: FONT_SANS,
-      fontSize: 14,
-      color: URBAN.charcoal,
-      lineSpacingMultiple: 1.32,
-      valign: 'top',
-    });
-
-    if (idx < 2) {
-      addHorizontalConnector(s2, nx + nw + 0.04, ny + 2.35, 0.38, URBAN.sky);
-    }
-  });
-
-  // =========================================================================
-  // SLIDE 3: SƠ ĐỒ CƠ SỞ LÝ LUẬN & TRIỂN KHAI PHƯƠNG PHÁP DẠY HỌC (10 MỤC)
-  // Modeled directly after image_e8aeb443.png in clean Urban Diagram geometry
-  // =========================================================================
-  const s3 = pres.addSlide();
-  s3.background = { color: URBAN.white };
-  addUrbanChrome(
-    s3,
-    grade,
-    lessonName,
-    'Cơ sở lí luận phương pháp',
-    'II. SƠ ĐỒ TRIỂN KHAI PHƯƠNG PHÁP DẠY HỌC TÍCH CỰC',
-    3
-  );
-
-  // Left Trunk Box (matching image_e8aeb443.png structural layout)
-  const trunkX = 0.55;
-  const trunkY = 2.65;
-  const trunkW = 3.35;
-  const trunkH = 2.65;
-
-  s3.addShape('rect', {
-    x: trunkX,
-    y: trunkY,
-    w: trunkW,
-    h: trunkH,
-    fill: { color: URBAN.charcoal },
-    line: { color: URBAN.sky, width: 1.5 },
-  });
-  s3.addShape('rect', {
-    x: trunkX,
-    y: trunkY,
-    w: trunkW,
-    h: 0.42,
-    fill: { color: URBAN.sky },
-  });
-  s3.addText('PHƯƠNG PHÁP ÁP DỤNG', {
-    x: trunkX + 0.15,
-    y: trunkY + 0.06,
-    w: trunkW - 0.3,
-    h: 0.3,
-    fontFace: FONT_SANS,
-    fontSize: 11,
-    bold: true,
-    color: URBAN.white,
-  });
-  s3.addText(
-    `${cleanBullet(methodsList, 100)}\n\nCơ sở lý luận và cấu trúc triển khai trong bài "${cleanBullet(lessonName, 55)}":`,
-    {
-      x: trunkX + 0.2,
-      y: trunkY + 0.55,
-      w: trunkW - 0.4,
-      h: trunkH - 0.7,
-      fontFace: FONT_SANS,
-      fontSize: 12.5,
-      color: URBAN.white,
-      lineSpacingMultiple: 1.25,
-      valign: 'middle',
-    }
-  );
-
-  // Spine connector from Trunk to Vertical Rail
-  const railX = 4.25;
-  const firstNodeY = 1.5;
-  const nodeStepY = 0.52;
-  const nodeH = 0.44;
-  const spineTopY = firstNodeY + nodeH / 2;
-  const spineBottomY = firstNodeY + 9 * nodeStepY + nodeH / 2;
-
-  s3.addShape('rect', {
-    x: trunkX + trunkW,
-    y: trunkY + trunkH / 2 - 0.015,
-    w: railX - (trunkX + trunkW),
-    h: 0.03,
-    fill: { color: URBAN.sky },
-  });
-  s3.addShape('rect', {
-    x: railX,
-    y: spineTopY,
-    w: 0.03,
-    h: spineBottomY - spineTopY,
-    fill: { color: URBAN.sky },
-  });
-
-  const rationaleItems: Array<{ label: string; detail: string; highlight?: boolean }> = [
-    { label: '1. Khái niệm', detail: 'Định hướng học sinh kiến tạo tri thức qua hoạt động tự lực.' },
-    { label: '2. Cấu trúc & Quy trình', detail: '4 bước Công văn 5512: Giao NV → Thực hiện → Báo cáo → Kết luận.' },
-    { label: '3. Điều kiện & Phạm vi', detail: `Thiết bị: ${cleanBullet(plan.input.equipment, 52)}` },
-    { label: '4. Ưu điểm & Hạn chế', detail: 'Phát triển tư duy sâu; cần kiểm soát thời gian thực nghiệm.' },
-    { label: '5. Cơ sở lý luận & Khoa học', detail: 'Lý thuyết kiến tạo & Chu trình nhận thức khoa học tự nhiên.' },
-    { label: '6. Phù hợp GDPT 2018', detail: 'Hình thành 3 thành tố Năng lực Vật lí & Phẩm chất tự chủ.' },
-    { label: '7. Các mức độ áp dụng', detail: 'Mức 1 (Gợi mở có hướng dẫn) → Mức 3 (Tự thiết kế phương án).' },
-    { label: '8. Thực trạng tại THPT', detail: 'Kết hợp thiết bị thực với thí nghiệm mô phỏng khắc phục thiếu đồ.' },
-    { label: '9. Lưu ý sư phạm', detail: 'Phân hóa câu hỏi gợi mở, không làm thay bước dự đoán của HS.' },
-    {
-      label: '10. Ví dụ minh họa bài này',
-      detail: cleanBullet(plan.activities[1]?.title || lessonName, 64),
-      highlight: true,
-    },
-  ];
-
-  rationaleItems.forEach((item, idx) => {
-    const ny = firstNodeY + idx * nodeStepY;
-    const midY = ny + nodeH / 2;
-    const nodeX = 4.6;
-    const nodeW = 8.18;
-
-    // Horizontal branch
-    s3.addShape('rect', {
-      x: railX,
-      y: midY - 0.012,
-      w: nodeX - railX,
-      h: 0.025,
-      fill: { color: URBAN.sky },
-    });
-
-    // Urban structured node box
-    s3.addShape('rect', {
-      x: nodeX,
-      y: ny,
-      w: nodeW,
-      h: nodeH,
-      fill: { color: item.highlight ? URBAN.skySoft : URBAN.concrete },
-      line: { color: item.highlight ? URBAN.sky : URBAN.border, width: item.highlight ? 1.5 : 1 },
-    });
-    s3.addShape('rect', {
-      x: nodeX,
-      y: ny,
-      w: 0.07,
-      h: nodeH,
-      fill: { color: item.highlight ? URBAN.amber : URBAN.sky },
-    });
-
-    s3.addText(
-      [
-        { text: `${item.label}: `, options: { bold: true, color: URBAN.charcoal } },
-        { text: item.detail, options: { color: URBAN.steel } },
-      ],
-      {
-        x: nodeX + 0.18,
-        y: ny + 0.04,
-        w: nodeW - 0.28,
-        h: nodeH - 0.08,
-        valign: 'middle',
-        fontFace: FONT_SANS,
-        fontSize: 10.5,
-      }
-    );
-  });
-
-  // =========================================================================
-  // SLIDE 4: SƠ ĐỒ TIẾN TRÌNH 4 PHA CÔNG VĂN 5512
-  // =========================================================================
-  const s4 = pres.addSlide();
-  s4.background = { color: URBAN.concrete };
-  addUrbanChrome(
-    s4,
-    grade,
-    lessonName,
-    'Tiến trình 5512',
-    'III. SƠ ĐỒ TIẾN TRÌNH TỔ CHỨC DẠY HỌC (4 PHA)',
-    4
-  );
-
-  const phasesMeta = [
-    { key: 'khoidong', num: '01', name: 'KHỞI ĐỘNG', color: URBAN.amber },
-    { key: 'hinhthanh', num: '02', name: 'HÌNH THÀNH KT MỚI', color: URBAN.sky },
-    { key: 'luyentap', num: '03', name: 'LUYỆN TẬP', color: URBAN.emerald },
-    { key: 'vandung', num: '04', name: 'VẬN DỤNG', color: URBAN.charcoal },
-  ];
-
-  phasesMeta.forEach((pm, idx) => {
-    const act = plan.activities.find((a) => a.phase === pm.key) || plan.activities[idx];
-    const px = 0.55 + idx * 3.12;
-    const pw = 2.86;
-    const py = 1.65;
-    const ph = 4.95;
-
-    s4.addShape('rect', {
-      x: px,
-      y: py,
-      w: pw,
-      h: ph,
-      fill: { color: URBAN.white },
-      line: { color: URBAN.border, width: 1.2 },
-    });
-    s4.addShape('rect', { x: px, y: py, w: pw, h: 0.78, fill: { color: pm.color } });
-    s4.addText(`PHA ${pm.num}`, {
-      x: px + 0.16,
-      y: py + 0.08,
-      w: pw - 0.32,
-      h: 0.22,
-      fontFace: FONT_MONO,
-      fontSize: 9.5,
+    slide.addShape('rect', { x: x + w * 0.6, y: y + h * 0.44, w: 0.06, h: h * 0.56 - 0.56, fill: { color: '475569' } });
+    slide.addShape('rect', { x: x + w * 0.86, y: y + h * 0.44, w: 0.06, h: h * 0.56 - 0.56, fill: { color: '475569' } });
+    slide.addShape('line', { x: x + w * 0.59, y: y + h * 0.48, w: w * 0.29, h: 0, line: { color: PALETTE.cobaltMid, width: 2.5 } });
+    slide.addText('Nhảy cao: 2,45 m', {
+      x: x + w * 0.52,
+      y: y + h * 0.28,
+      w: w * 0.42,
+      h: 0.32,
+      align: 'center',
+      fontFace: FONT_SERIF,
+      fontSize: 11.5,
       bold: true,
-      color: 'E2E8F0',
+      color: PALETTE.cobalt,
     });
-    s4.addText(pm.name, {
-      x: px + 0.16,
-      y: py + 0.32,
-      w: pw - 0.32,
-      h: 0.36,
-      fontFace: FONT_SANS,
+  } else if (type === 'freefall_throw') {
+    slide.addShape('line', { x: cx, y: y + 0.25, w: 0, h: h - 0.8, line: { color: PALETTE.hairline, width: 1 } });
+    slide.addText('Thả rơi tự do', {
+      x: x + 0.12,
+      y: y + 0.14,
+      w: w / 2 - 0.2,
+      h: 0.3,
+      align: 'center',
+      fontFace: FONT_SERIF,
       fontSize: 12,
       bold: true,
-      color: URBAN.white,
+      color: PALETTE.cobalt,
     });
+    const fx = x + w * 0.25;
+    slide.addShape('line', { x: x + 0.35, y: y + h - 0.72, w: w / 2 - 0.7, h: 0, line: { color: PALETTE.slate, width: 2 } });
+    slide.addShape('ellipse', { x: fx - 0.2, y: y + 0.65, w: 0.4, h: 0.4, fill: { color: '3B82F6' } });
+    slide.addShape('line', { x: fx, y: y + 1.08, w: 0, h: 0.8, line: { color: PALETTE.crimson, width: 2.5, endArrowType: 'triangle' } });
+    slide.addText('P', { x: fx + 0.08, y: y + 1.32, w: 0.3, h: 0.28, fontFace: FONT_SERIF, fontSize: 12.5, bold: true, italic: true, color: PALETTE.crimson });
 
-    // Duration tag
-    s4.addShape('rect', {
-      x: px + 0.16,
-      y: py + 0.94,
-      w: 1.25,
+    slide.addText('Ném thẳng đứng lên', {
+      x: cx + 0.08,
+      y: y + 0.14,
+      w: w / 2 - 0.2,
       h: 0.3,
-      fill: { color: URBAN.concrete },
-      line: { color: URBAN.border, width: 1 },
-    });
-    s4.addText(act?.durationMinutes ? `${act.durationMinutes} phút` : '10–15 phút', {
-      x: px + 0.16,
-      y: py + 0.96,
-      w: 1.25,
-      h: 0.26,
       align: 'center',
-      fontFace: FONT_MONO,
-      fontSize: 9.5,
+      fontFace: FONT_SERIF,
+      fontSize: 12,
       bold: true,
-      color: URBAN.charcoal,
+      color: PALETTE.crimson,
     });
-
-    s4.addText(
-      [
-        { text: 'Mục tiêu:\n', options: { bold: true, color: URBAN.skyDark } },
-        { text: `${cleanBullet(act?.objective || 'Xây dựng và củng cố năng lực.', 110)}\n\n`, options: { color: URBAN.charcoal } },
-        { text: 'Nhiệm vụ HS:\n', options: { bold: true, color: URBAN.skyDark } },
-        { text: `${cleanBullet(act?.content || 'Thảo luận nhóm và hoàn thành phiếu học tập.', 130)}\n\n`, options: { color: URBAN.steel } },
-        { text: 'Sản phẩm:\n', options: { bold: true, color: URBAN.emerald } },
-        { text: cleanBullet(act?.learningProduct || 'Phiếu học tập & câu trả lời chuẩn hóa.', 95), options: { color: URBAN.steel } },
-      ],
-      {
-        x: px + 0.16,
-        y: py + 1.38,
-        w: pw - 0.32,
-        h: ph - 1.52,
-        fontFace: FONT_SANS,
-        fontSize: 10.5,
-        lineSpacingMultiple: 1.2,
-        valign: 'top',
-      }
-    );
-
-    if (idx < 3) {
-      addHorizontalConnector(s4, px + pw + 0.02, py + 2.4, 0.24, URBAN.sky);
-    }
-  });
-
-  // =========================================================================
-  // SLIDE 5: SƠ ĐỒ CON ĐƯỜNG SUY LUẬN LÍ THUYẾT – KIỂM CHỨNG THỰC NGHIỆM
-  // =========================================================================
-  const s5 = pres.addSlide();
-  s5.background = { color: URBAN.white };
-  addUrbanChrome(
-    s5,
-    grade,
-    lessonName,
-    'Con đường hình thành kiến thức mới',
-    'IV. SƠ ĐỒ SUY LUẬN LÍ THUYẾT & KIỂM CHỨNG THỰC NGHIỆM',
-    5
-  );
-
-  const path = plan.theoreticalInquiryPath;
-
-  // Stage 1 (Top left) -> Stage 2 (Bottom left) -> Branch to 3A & 3B -> Stage 4 (Right)
-  const leftCardW = 3.4;
-  // 1. Nảy sinh vấn đề
-  s5.addShape('rect', {
-    x: 0.55,
-    y: 1.65,
-    w: leftCardW,
-    h: 2.15,
-    fill: { color: URBAN.amberSoft },
-    line: { color: URBAN.amber, width: 1.3 },
-  });
-  s5.addText('1. NẢY SINH VẤN ĐỀ', {
-    x: 0.72,
-    y: 1.78,
-    w: leftCardW - 0.34,
-    h: 0.3,
-    fontFace: FONT_SANS,
-    fontSize: 11.5,
-    bold: true,
-    color: URBAN.amber,
-  });
-  s5.addText(
-    cleanBullet(path?.step1_problem_arising.phenomenon || sit?.scenario || lessonName, 175),
-    {
-      x: 0.72,
-      y: 2.14,
-      w: leftCardW - 0.34,
-      h: 1.5,
-      fontFace: FONT_SANS,
-      fontSize: 11,
-      color: URBAN.charcoal,
-      lineSpacingMultiple: 1.25,
-    }
-  );
-
-  // Down connector 1 -> 2
-  s5.addShape('rect', { x: 2.23, y: 3.8, w: 0.04, h: 0.45, fill: { color: URBAN.amber } });
-
-  // 2. Phát biểu vấn đề
-  s5.addShape('rect', {
-    x: 0.55,
-    y: 4.25,
-    w: leftCardW,
-    h: 2.35,
-    fill: { color: URBAN.skySoft },
-    line: { color: URBAN.sky, width: 1.3 },
-  });
-  s5.addText('2. PHÁT BIỂU VẤN ĐỀ', {
-    x: 0.72,
-    y: 4.38,
-    w: leftCardW - 0.34,
-    h: 0.3,
-    fontFace: FONT_SANS,
-    fontSize: 11.5,
-    bold: true,
-    color: URBAN.skyDark,
-  });
-  s5.addText(
-    cleanBullet(path?.step2_problem_statement.drivingQuestion || sit?.drivingQuestion || lessonName, 185),
-    {
-      x: 0.72,
-      y: 4.74,
-      w: leftCardW - 0.34,
-      h: 1.7,
-      fontFace: FONT_SANS,
-      fontSize: 11,
-      color: URBAN.charcoal,
-      lineSpacingMultiple: 1.25,
-    }
-  );
-
-  // Connector from Left column to Middle column (3A & 3B)
-  addHorizontalConnector(s5, 3.95, 4.1, 0.45, URBAN.sky);
-
-  const midX = 4.42;
-  const midW = 4.75;
-  // 3A. Suy luận lí thuyết
-  s5.addShape('rect', {
-    x: midX,
-    y: 1.65,
-    w: midW,
-    h: 2.35,
-    fill: { color: URBAN.concrete },
-    line: { color: URBAN.sky, width: 1.3 },
-  });
-  s5.addShape('rect', { x: midX, y: 1.65, w: midW, h: 0.42, fill: { color: URBAN.sky } });
-  s5.addText('3A. SUY LUẬN LÍ THUYẾT / MÔ HÌNH HÓA', {
-    x: midX + 0.16,
-    y: 1.72,
-    w: midW - 0.32,
-    h: 0.28,
-    fontFace: FONT_SANS,
-    fontSize: 11,
-    bold: true,
-    color: URBAN.white,
-  });
-  const theoryText = path
-    ? `${path.step3_problem_solving.step3_1_theoretical_reasoning.reasoningMethod.join(' → ')}\n⇒ Dự đoán: ${path.step3_problem_solving.step3_1_theoretical_reasoning.theoreticalResult}`
-    : cleanBullet(plan.activities[1]?.content || plan.input.coreKnowledge, 240);
-  s5.addText(cleanBullet(theoryText, 240), {
-    x: midX + 0.18,
-    y: 2.18,
-    w: midW - 0.36,
-    h: 1.7,
-    fontFace: FONT_SANS,
-    fontSize: 11,
-    color: URBAN.charcoal,
-    lineSpacingMultiple: 1.25,
-  });
-
-  // 3B. Kiểm chứng thực nghiệm
-  s5.addShape('rect', {
-    x: midX,
-    y: 4.25,
-    w: midW,
-    h: 2.35,
-    fill: { color: URBAN.emeraldSoft },
-    line: { color: URBAN.emerald, width: 1.3 },
-  });
-  s5.addShape('rect', { x: midX, y: 4.25, w: midW, h: 0.42, fill: { color: URBAN.emerald } });
-  s5.addText('3B. KIỂM CHỨNG THỰC NGHIỆM / MÔ PHỎNG', {
-    x: midX + 0.16,
-    y: 4.32,
-    w: midW - 0.32,
-    h: 0.28,
-    fontFace: FONT_SANS,
-    fontSize: 11,
-    bold: true,
-    color: URBAN.white,
-  });
-  const expText = path
-    ? `Dụng cụ: ${path.step3_problem_solving.step3_2_experimental_verification.experimentalDesign.apparatus.join(', ')}\nTiến hành: ${path.step3_problem_solving.step3_2_experimental_verification.experimentalDesign.procedure}`
-    : cleanBullet(plan.activities[1]?.learningProduct || plan.input.equipment, 240);
-  s5.addText(cleanBullet(expText, 240), {
-    x: midX + 0.18,
-    y: 4.78,
-    w: midW - 0.36,
-    h: 1.7,
-    fontFace: FONT_SANS,
-    fontSize: 11,
-    color: URBAN.charcoal,
-    lineSpacingMultiple: 1.25,
-  });
-
-  // Connector Middle -> Right Stage 4
-  addHorizontalConnector(s5, 9.17, 4.1, 0.45, URBAN.charcoal);
-
-  // 4. Kết luận & Phạm vi
-  const rightX = 9.64;
-  const rightW = 3.14;
-  s5.addShape('rect', {
-    x: rightX,
-    y: 1.65,
-    w: rightW,
-    h: 4.95,
-    fill: { color: URBAN.charcoal },
-    line: { color: URBAN.sky, width: 1.5 },
-  });
-  s5.addShape('rect', { x: rightX, y: 1.65, w: rightW, h: 0.5, fill: { color: URBAN.amber } });
-  s5.addText('4. KẾT LUẬN KHOA HỌC', {
-    x: rightX + 0.15,
-    y: 1.75,
-    w: rightW - 0.3,
-    h: 0.3,
-    fontFace: FONT_SANS,
-    fontSize: 11.5,
-    bold: true,
-    color: URBAN.white,
-  });
-  const concText = cleanBullet(
-    path?.step4_conclusion.caseMatchNewKnowledge ||
-      plan.curriculumVerificationNote ||
-      plan.input.coreKnowledge,
-    250
-  );
-  const scopeList =
-    path?.step4_conclusion.limitingCasesAndScope.slice(0, 2).join('\n• ') ||
-    plan.objectives.physicsCompetencies.cognition.slice(0, 2).join('\n• ');
-  s5.addText(
-    [
-      { text: `${concText}\n\n`, options: { color: URBAN.white, bold: true } },
-      { text: 'ĐIỀU KIỆN & GIỚI HẠN:\n', options: { color: 'FCD34D', bold: true } },
-      { text: `• ${cleanBullet(scopeList, 190)}`, options: { color: 'E2E8F0' } },
-    ],
-    {
-      x: rightX + 0.18,
-      y: 2.3,
-      w: rightW - 0.36,
-      h: 4.15,
-      fontFace: FONT_SANS,
-      fontSize: 11,
-      lineSpacingMultiple: 1.28,
-    }
-  );
-
-  // =========================================================================
-  // SLIDE 6: SƠ ĐỒ CÂY HỆ THỐNG KIẾN THỨC TRỌNG TÂM
-  // =========================================================================
-  const s6 = pres.addSlide();
-  s6.background = { color: URBAN.concrete };
-  addUrbanChrome(
-    s6,
-    grade,
-    lessonName,
-    'Hệ thống hóa kiến thức',
-    'V. SƠ ĐỒ CÂY HỆ THỐNG KIẾN THỨC CỐT LÕI',
-    6
-  );
-
-  s6.addShape('rect', {
-    x: 0.55,
-    y: 2.8,
-    w: 3.8,
-    h: 2.3,
-    fill: { color: URBAN.charcoal },
-    line: { color: URBAN.sky, width: 1.8 },
-  });
-  s6.addShape('rect', { x: 0.55, y: 2.8, w: 3.8, h: 0.1, fill: { color: URBAN.sky } });
-  s6.addText(cleanBullet(lessonName.toUpperCase(), 80), {
-    x: 0.75,
-    y: 3.05,
-    w: 3.4,
-    h: 1.85,
-    align: 'center',
-    valign: 'middle',
-    fontFace: FONT_SANS,
-    fontSize: 17,
-    bold: true,
-    color: URBAN.white,
-  });
-
-  const treeItems =
-    plan.objectives.knowledge.length > 0
-      ? plan.objectives.knowledge.slice(0, 4)
-      : plan.activities.map((a) => a.title).slice(0, 4);
-
-  // Vertical spine line for knowledge tree
-  const treeSpineX = 4.75;
-  s6.addShape('rect', { x: 4.35, y: 3.94, w: 0.4, h: 0.03, fill: { color: URBAN.sky } });
-  if (treeItems.length > 1) {
-    const firstTreeMid = 1.65 + 0.52;
-    const lastTreeMid = 1.65 + (treeItems.length - 1) * 1.3 + 0.52;
-    s6.addShape('rect', {
-      x: treeSpineX,
-      y: firstTreeMid,
-      w: 0.03,
-      h: lastTreeMid - firstTreeMid,
-      fill: { color: URBAN.sky },
+    const tx = x + w * 0.75;
+    slide.addShape('line', { x: cx + 0.35, y: y + h - 0.72, w: w / 2 - 0.7, h: 0, line: { color: PALETTE.slate, width: 2 } });
+    slide.addShape('ellipse', { x: tx - 0.2, y: y + h - 1.45, w: 0.4, h: 0.4, fill: { color: 'F97316' } });
+    slide.addShape('line', { x: tx, y: y + h - 1.5, w: 0, h: -0.82, line: { color: PALETTE.emerald, width: 2.5, endArrowType: 'triangle' } });
+    slide.addText('v₀', { x: tx + 0.08, y: y + h - 2.15, w: 0.35, h: 0.28, fontFace: FONT_SERIF, fontSize: 12.5, bold: true, italic: true, color: PALETTE.emerald });
+  } else if (type === 'pendulum' || type === 'pendulum_wave') {
+    slide.addShape('rect', { x: cx - 0.9, y: y + 0.25, w: 1.8, h: 0.09, fill: { color: PALETTE.slate } });
+    const pivotY = y + 0.34;
+    const ax = cx - w * 0.28;
+    const ay = y + h * 0.56;
+    const bx = cx + w * 0.28;
+    const oy = y + h * 0.72;
+    slide.addShape('line', { x: cx, y: pivotY, w: ax - cx, h: ay - pivotY, line: { color: PALETTE.cobaltMid, width: 2 } });
+    slide.addShape('line', { x: cx, y: pivotY, w: 0, h: oy - pivotY, line: { color: PALETTE.muted, width: 1.4, dashType: 'dash' } });
+    slide.addShape('line', { x: cx, y: pivotY, w: bx - cx, h: ay - pivotY, line: { color: PALETTE.cobaltMid, width: 2 } });
+    slide.addShape('ellipse', { x: ax - 0.19, y: ay - 0.19, w: 0.38, h: 0.38, fill: { color: PALETTE.crimson } });
+    slide.addShape('ellipse', { x: cx - 0.19, y: oy - 0.19, w: 0.38, h: 0.38, fill: { color: '0284C7' } });
+    slide.addShape('ellipse', { x: bx - 0.19, y: ay - 0.19, w: 0.38, h: 0.38, fill: { color: PALETTE.crimson } });
+    slide.addText('A', { x: ax - 0.2, y: ay - 0.52, w: 0.4, h: 0.28, align: 'center', fontFace: FONT_SERIF, fontSize: 12.5, bold: true, color: PALETTE.crimson });
+    slide.addText('O', { x: cx - 0.2, y: oy + 0.22, w: 0.4, h: 0.28, align: 'center', fontFace: FONT_SERIF, fontSize: 12.5, bold: true, color: PALETTE.cobalt });
+    slide.addText('B', { x: bx - 0.2, y: ay - 0.52, w: 0.4, h: 0.28, align: 'center', fontFace: FONT_SERIF, fontSize: 12.5, bold: true, color: PALETTE.crimson });
+  } else if (type === 'collision') {
+    slide.addShape('rect', { x: x + 0.3, y: cy + 0.46, w: w - 0.6, h: 0.15, fill: { color: PALETTE.hairline }, line: { color: PALETTE.muted, width: 1 } });
+    slide.addShape('roundRect', { x: x + w * 0.16, y: cy - 0.12, w: 0.88, h: 0.54, rectRadius: 0.06, fill: { color: '2563EB' } });
+    slide.addText('m₁', { x: x + w * 0.16, y: cy - 0.05, w: 0.88, h: 0.38, align: 'center', fontFace: FONT_SERIF, fontSize: 13, bold: true, color: PALETTE.white });
+    slide.addShape('line', { x: x + w * 0.16 + 0.92, y: cy + 0.15, w: 0.68, h: 0, line: { color: PALETTE.crimson, width: 2.5, endArrowType: 'triangle' } });
+    slide.addShape('roundRect', { x: x + w * 0.62, y: cy - 0.12, w: 0.88, h: 0.54, rectRadius: 0.06, fill: { color: 'EA580C' } });
+    slide.addText('m₂', { x: x + w * 0.62, y: cy - 0.05, w: 0.88, h: 0.38, align: 'center', fontFace: FONT_SERIF, fontSize: 13, bold: true, color: PALETTE.white });
+  } else {
+    slide.addShape('roundRect', {
+      x: x + 0.3,
+      y: y + 0.35,
+      w: w - 0.6,
+      h: h - 0.95,
+      rectRadius: 0.08,
+      fill: { color: PALETTE.skySoft },
+      line: { color: PALETTE.cobaltMid, width: 1.3, dashType: 'dash' },
+    });
+    const labelMap: Record<DeckDiagramType, string> = {
+      pole_vault: 'Wđ + Wt(đàn hồi) → Wt',
+      freefall_throw: 'Trọng lực P & Vận tốc v',
+      pendulum: 'Con lắc A – O – B',
+      pendulum_wave: 'Dao động: x = A·cos(ωt + φ)',
+      hydropower: 'Nhà máy thủy điện: Wt → Wđ → Điện năng',
+      roller_coaster: 'Tàu lượn siêu tốc: Wc = Wđ + Wt = const',
+      collision: 'p₁ + p₂ = p₁′ + p₂′',
+      newton_ramp: 'Định luật II Newton: a = F / m',
+      circular_motion: 'Gia tốc hướng tâm: a_ht = v² / R',
+      wave_interference: 'Giao thoa sóng: d₂ - d₁ = k·λ',
+      flux_coil: 'Cảm ứng điện từ: e_c = -ΔΦ / Δt',
+      thermal_vapor: 'Nhiệt hóa hơi riêng: Q = L·m',
+      gas_piston: 'Định luật Boyle: p₁·V₁ = p₂·V₂',
+      radioactive_decay: 'Phóng xạ: N(t) = N₀·2^(-t/T)',
+    };
+    slide.addText(labelMap[type], {
+      x: x + 0.4,
+      y: cy - 0.25,
+      w: w - 0.8,
+      h: 0.6,
+      align: 'center',
+      valign: 'middle',
+      fontFace: FONT_SERIF,
+      fontSize: 14.5,
+      bold: true,
+      color: PALETTE.cobalt,
     });
   }
 
-  treeItems.forEach((item, idx) => {
-    const boxY = 1.65 + idx * 1.3;
-    s6.addShape('rect', {
-      x: treeSpineX,
-      y: boxY + 0.51,
-      w: 0.45,
-      h: 0.03,
-      fill: { color: URBAN.sky },
-    });
-    s6.addShape('rect', {
-      x: 5.2,
-      y: boxY,
-      w: 7.58,
-      h: 1.04,
-      fill: { color: URBAN.white },
-      line: { color: URBAN.border, width: 1.2 },
-    });
-    s6.addShape('rect', {
-      x: 5.2,
-      y: boxY,
-      w: 0.58,
-      h: 1.04,
-      fill: { color: idx % 2 === 0 ? URBAN.sky : URBAN.amber },
-    });
-    s6.addText(`0${idx + 1}`, {
-      x: 5.2,
-      y: boxY,
-      w: 0.58,
-      h: 1.04,
+  if (caption) {
+    slide.addText(caption, {
+      x: x + 0.14,
+      y: y + h - 0.38,
+      w: w - 0.28,
+      h: 0.28,
       align: 'center',
-      valign: 'middle',
-      fontFace: FONT_MONO,
-      fontSize: 15,
-      bold: true,
-      color: URBAN.white,
-    });
-    s6.addText(cleanBullet(item, 150), {
-      x: 5.95,
-      y: boxY + 0.08,
-      w: 6.65,
-      h: 0.88,
-      valign: 'middle',
-      fontFace: FONT_SANS,
-      fontSize: 13.5,
-      color: URBAN.charcoal,
-    });
-  });
-
-  // =========================================================================
-  // SLIDE 7: CÂU HỎI LUYỆN TẬP & CỦNG CỐ TRÊN LỚP
-  // =========================================================================
-  const s7 = pres.addSlide();
-  s7.background = { color: URBAN.white };
-  addUrbanChrome(
-    s7,
-    grade,
-    lessonName,
-    'Pha 3 · Luyện tập',
-    'VI. CỦNG CỐ KIẾN THỨC & BÀI TẬP NHANH TRÊN LỚP',
-    7
-  );
-
-  const practiceQuestions =
-    plan.assessmentSuite?.multipleChoice.slice(0, 3).map((q, i) => ({
-      num: `0${i + 1}`,
-      prompt: q.prompt,
-      choices: q.options.slice(0, 4).join('   |   '),
-    })) ||
-    plan.questionGroups
-      .flatMap((g) => g.questions)
-      .slice(0, 3)
-      .map((q, i) => ({
-        num: `0${i + 1}`,
-        prompt: q.prompt,
-        choices: q.expectedAnswer ? `Gợi ý hướng dẫn: ${cleanBullet(q.expectedAnswer, 90)}` : '',
-      }));
-
-  practiceQuestions.forEach((pq, idx) => {
-    const qy = 1.65 + idx * 1.72;
-    s7.addShape('rect', {
-      x: 0.55,
-      y: qy,
-      w: 12.23,
-      h: 1.48,
-      fill: { color: URBAN.concrete },
-      line: { color: URBAN.border, width: 1.2 },
-    });
-    s7.addShape('rect', {
-      x: 0.55,
-      y: qy,
-      w: 0.9,
-      h: 1.48,
-      fill: { color: URBAN.charcoal },
-    });
-    s7.addText(`CÂU\n${pq.num}`, {
-      x: 0.55,
-      y: qy,
-      w: 0.9,
-      h: 1.48,
-      align: 'center',
-      valign: 'middle',
-      fontFace: FONT_MONO,
-      fontSize: 13,
-      bold: true,
-      color: URBAN.white,
-    });
-    s7.addText(cleanBullet(pq.prompt, 200), {
-      x: 1.65,
-      y: qy + 0.14,
-      w: 10.9,
-      h: 0.78,
-      fontFace: FONT_SANS,
-      fontSize: 13.5,
-      bold: true,
-      color: URBAN.charcoal,
-    });
-    if (pq.choices) {
-      s7.addText(cleanBullet(pq.choices, 165), {
-        x: 1.65,
-        y: qy + 0.95,
-        w: 10.9,
-        h: 0.42,
-        fontFace: FONT_SANS,
-        fontSize: 11.5,
-        color: URBAN.skyDark,
-      });
-    }
-  });
-
-  // =========================================================================
-  // SLIDE 8: VẬN DỤNG THỰC TIỄN & THANG RUBRIC 4 MỨC CHUẨN GDPT 2018
-  // =========================================================================
-  const s8 = pres.addSlide();
-  s8.background = { color: URBAN.concrete };
-  addUrbanChrome(
-    s8,
-    grade,
-    lessonName,
-    'Pha 4 · Vận dụng & Đánh giá',
-    'VII. VẬN DỤNG THỰC TIỄN & THANG RUBRIC ĐÁNH GIÁ 4 MỨC',
-    8
-  );
-
-  const appAct =
-    plan.activities.find((a) => a.phase === 'vandung') || plan.activities[plan.activities.length - 1];
-  s8.addShape('rect', {
-    x: 0.55,
-    y: 1.6,
-    w: 12.23,
-    h: 2.35,
-    fill: { color: URBAN.white },
-    line: { color: URBAN.border, width: 1.2 },
-  });
-  s8.addShape('rect', { x: 0.55, y: 1.6, w: 0.1, h: 2.35, fill: { color: URBAN.emerald } });
-  s8.addText('NHIỆM VỤ VẬN DỤNG THỰC TIỄN / STEM', {
-    x: 0.85,
-    y: 1.75,
-    w: 11.7,
-    h: 0.34,
-    fontFace: FONT_SANS,
-    fontSize: 13,
-    bold: true,
-    color: URBAN.emerald,
-  });
-  s8.addText(
-    cleanBullet(
-      plan.assessmentSuite?.realWorldApplication[0]?.prompt ||
-        appAct?.content ||
-        'Liên hệ giải thích một ứng dụng kỹ thuật thực tiễn và hoàn thành báo cáo nhóm.',
-      340
-    ),
-    {
-      x: 0.85,
-      y: 2.18,
-      w: 11.7,
-      h: 1.55,
-      fontFace: FONT_SANS,
-      fontSize: 13.5,
-      color: URBAN.charcoal,
-      lineSpacingMultiple: 1.28,
-    }
-  );
-
-  // 4-Level Official GDPT 2018 Rubric Bar Diagram
-  s8.addText('THANG ĐÁNH GIÁ RUBRIC 4 MỨC (CHUẨN THÔNG TƯ 22 / GDPT 2018)', {
-    x: 0.55,
-    y: 4.2,
-    w: 12.23,
-    h: 0.32,
-    fontFace: FONT_SANS,
-    fontSize: 12,
-    bold: true,
-    color: URBAN.charcoal,
-  });
-
-  const firstCrit = plan.assessmentCriteria[0];
-  const rubricLevels = [
-    {
-      title: 'MỨC 1 · CHƯA ĐẠT',
-      band: '< 50% (< 5,0 đ)',
-      accent: URBAN.crimson,
-      bg: URBAN.crimsonSoft,
-      desc: cleanBullet(firstCrit?.levelNeedsWork || 'Chưa xác định đúng quy luật hoặc thiếu cơ sở khoa học.', 120),
-    },
-    {
-      title: 'MỨC 2 · ĐẠT',
-      band: '50–<70% (5,0–<7,0 đ)',
-      accent: URBAN.amber,
-      bg: URBAN.amberSoft,
-      desc: cleanBullet(firstCrit?.levelSatisfactory || 'Nêu được kiến thức cơ bản nhưng giải thích còn sơ lược.', 120),
-    },
-    {
-      title: 'MỨC 3 · KHÁ',
-      band: '70–<90% (7,0–<9,0 đ)',
-      accent: URBAN.sky,
-      bg: URBAN.skySoft,
-      desc: cleanBullet(firstCrit?.levelGood || 'Phân tích rõ ràng, lập luận đúng logic và trình bày mạch lạc.', 120),
-    },
-    {
-      title: 'MỨC 4 · RẤT TỐT',
-      band: '90–100% (9,0–10 đ)',
-      accent: URBAN.emerald,
-      bg: URBAN.emeraldSoft,
-      desc: cleanBullet(
-        firstCrit?.levelVeryGood || 'Chính xác tuyệt đối, sáng tạo, biện luận tốt sai số & thực tiễn.',
-        120
-      ),
-    },
-  ];
-
-  rubricLevels.forEach((lv, idx) => {
-    const rx = 0.55 + idx * 3.12;
-    const rw = 2.86;
-    const ry = 4.6;
-    const rh = 2.15;
-
-    s8.addShape('rect', {
-      x: rx,
-      y: ry,
-      w: rw,
-      h: rh,
-      fill: { color: lv.bg },
-      line: { color: URBAN.border, width: 1 },
-    });
-    s8.addShape('rect', { x: rx, y: ry, w: rw, h: 0.52, fill: { color: lv.accent } });
-    s8.addText(`${lv.title}\n${lv.band}`, {
-      x: rx + 0.1,
-      y: ry + 0.04,
-      w: rw - 0.2,
-      h: 0.44,
-      align: 'center',
-      fontFace: FONT_SANS,
-      fontSize: 9.5,
-      bold: true,
-      color: URBAN.white,
-    });
-    s8.addText(lv.desc, {
-      x: rx + 0.14,
-      y: ry + 0.62,
-      w: rw - 0.28,
-      h: rh - 0.72,
-      fontFace: FONT_SANS,
+      fontFace: FONT_SERIF,
       fontSize: 10.5,
-      color: URBAN.charcoal,
-      lineSpacingMultiple: 1.2,
+      italic: true,
+      color: PALETTE.slate,
     });
+  }
+}
+
+function renderSlideToPptx(pres: pptxgen, slideData: DeckSlide, slideNum: number) {
+  const s = pres.addSlide();
+
+  switch (slideData.kind) {
+    case 'jigsaw_cover': {
+      drawCreamGridChrome(s, slideNum, 'cover');
+      s.addShape('cloud', {
+        x: 2.35,
+        y: 1.0,
+        w: 8.63,
+        h: 5.4,
+        fill: { color: PALETTE.white },
+        line: { color: 'FDE68A', width: 1.2 },
+      });
+      s.addText(slideData.gameTitle, {
+        x: 2.8,
+        y: 1.8,
+        w: 7.73,
+        h: 2.5,
+        align: 'center',
+        valign: 'middle',
+        fontFace: FONT_SERIF,
+        fontSize: 44,
+        bold: true,
+        color: PALETTE.coralTitle,
+      });
+      s.addText(slideData.subtitle, {
+        x: 2.9,
+        y: 4.35,
+        w: 7.53,
+        h: 0.6,
+        align: 'center',
+        fontFace: FONT_SERIF,
+        fontSize: 15,
+        italic: true,
+        color: PALETTE.slate,
+      });
+      break;
+    }
+
+    case 'jigsaw_rules': {
+      drawCreamGridChrome(s, slideNum, 'rules');
+      s.addShape('roundRect', {
+        x: 3.65,
+        y: 0.72,
+        w: 6.03,
+        h: 1.05,
+        rectRadius: 0.25,
+        fill: { color: PALETTE.coralBtn },
+      });
+      s.addText('LUẬT CHƠI', {
+        x: 3.65,
+        y: 0.72,
+        w: 6.03,
+        h: 1.05,
+        align: 'center',
+        valign: 'middle',
+        fontFace: FONT_SERIF,
+        fontSize: 32,
+        bold: true,
+        color: PALETTE.white,
+      });
+      s.addShape('roundRect', {
+        x: 1.8,
+        y: 2.05,
+        w: 9.73,
+        h: 4.4,
+        rectRadius: 0.35,
+        fill: { color: PALETTE.white },
+        line: { color: 'FDE68A', width: 1.2 },
+      });
+      s.addText(slideData.rules.map((r) => `-  ${r}`).join('\n'), {
+        x: 2.25,
+        y: 2.3,
+        w: 8.83,
+        h: 3.9,
+        valign: 'middle',
+        fontFace: FONT_SERIF,
+        fontSize: 20,
+        color: 'D96B52',
+        lineSpacingMultiple: 1.45,
+      });
+      break;
+    }
+
+    case 'jigsaw_board': {
+      drawCreamGridChrome(s, slideNum, 'board');
+      // Underlying phenomenon diagram
+      drawPhysicsDiagram(s, slideData.diagram, 1.85, 0.75, 9.63, 4.95);
+      // 3x2 Pink & Orange interlocking puzzle tiles on top
+      const colors = [
+        PALETTE.puzzlePink,
+        PALETTE.puzzleOrange,
+        PALETTE.puzzlePink,
+        PALETTE.puzzleOrange,
+        PALETTE.puzzlePink,
+        PALETTE.puzzleOrange,
+      ];
+      for (let idx = 0; idx < 6; idx++) {
+        const col = idx % 3;
+        const row = Math.floor(idx / 3);
+        const px = 1.85 + col * 3.21;
+        const py = 0.75 + row * 2.475;
+        s.addShape('rect', {
+          x: px,
+          y: py,
+          w: 3.21,
+          h: 2.475,
+          fill: { color: colors[idx] },
+          line: { color: PALETTE.white, width: 2.2 },
+        });
+        s.addText(`${idx + 1}`, {
+          x: px,
+          y: py,
+          w: 3.21,
+          h: 2.475,
+          align: 'center',
+          valign: 'middle',
+          fontFace: FONT_SERIF,
+          fontSize: 38,
+          bold: true,
+          color: PALETTE.white,
+        });
+      }
+      // Bottom "Đáp án:" + cyan dashed answer box
+      s.addShape('roundRect', {
+        x: 1.9,
+        y: 6.02,
+        w: 2.3,
+        h: 0.75,
+        rectRadius: 0.16,
+        fill: { color: PALETTE.coralBtn },
+      });
+      s.addText('Đáp án:', {
+        x: 1.9,
+        y: 6.02,
+        w: 2.3,
+        h: 0.75,
+        align: 'center',
+        valign: 'middle',
+        fontFace: FONT_SERIF,
+        fontSize: 20,
+        bold: true,
+        color: PALETTE.white,
+      });
+      s.addShape('rect', {
+        x: 4.75,
+        y: 6.02,
+        w: 6.65,
+        h: 0.75,
+        fill: { color: PALETTE.white },
+        line: { color: '0EA5E9', width: 2, dashType: 'dash' },
+      });
+      s.addText(slideData.puzzleAnswer, {
+        x: 4.85,
+        y: 6.04,
+        w: 6.45,
+        h: 0.71,
+        align: 'center',
+        valign: 'middle',
+        fontFace: FONT_SERIF,
+        fontSize: 21,
+        bold: true,
+        color: '0284C7',
+      });
+      break;
+    }
+
+    case 'jigsaw_question': {
+      drawCreamGridChrome(s, slideNum, 'question');
+      drawCoralMcqLayout(
+        s,
+        slideData.questionLabel,
+        slideData.prompt,
+        slideData.options,
+        slideData.correctIndex,
+        slideData.explanation
+      );
+      break;
+    }
+
+    case 'warmup_game': {
+      const g = slideData.game;
+      drawSkyLotusChrome(s, slideData.lessonBanner, slideNum);
+      s.addShape('roundRect', {
+        x: 0.75,
+        y: 0.9,
+        w: 11.83,
+        h: 0.92,
+        rectRadius: 0.14,
+        fill: { color: PALETTE.amberSoft },
+        line: { color: PALETTE.amberBorder, width: 1.6 },
+      });
+      addMathText(s, `${g.gameTitle}\nLuật chơi: ${g.ruleSummary}`, {
+        x: 0.95,
+        y: 0.95,
+        w: 11.43,
+        h: 0.82,
+        fontFace: FONT_SERIF,
+        fontSize: 14.5,
+        bold: true,
+        color: PALETTE.amber,
+      });
+      if (g.myths) {
+        g.myths.slice(0, 3).forEach((m, idx) => {
+          const my = 2.0 + idx * 1.45;
+          s.addShape('roundRect', {
+            x: 0.75,
+            y: my,
+            w: 11.83,
+            h: 1.25,
+            rectRadius: 0.12,
+            fill: { color: PALETTE.white },
+            line: { color: PALETTE.royalBlue, width: 1.4 },
+          });
+          addMathText(s, `${idx + 1}. ${m.statement} (${m.isTrue ? 'ĐÚNG' : 'NGỘ NHẬN'}) — ${m.reason}`, {
+            x: 0.95,
+            y: my + 0.1,
+            w: 11.43,
+            h: 1.05,
+            valign: 'middle',
+            fontFace: FONT_SERIF,
+            fontSize: 14,
+            color: PALETTE.ink,
+          });
+        });
+      } else if (g.clues) {
+        g.clues.slice(0, 4).forEach((c, idx) => {
+          const col = idx % 2;
+          const row = Math.floor(idx / 2);
+          s.addShape('roundRect', {
+            x: 0.75 + col * 6.02,
+            y: 2.0 + row * 1.9,
+            w: 5.8,
+            h: 1.65,
+            rectRadius: 0.12,
+            fill: { color: PALETTE.white },
+            line: { color: PALETTE.royalBlue, width: 1.4 },
+          });
+          addMathText(s, c, {
+            x: 0.95 + col * 6.02,
+            y: 2.1 + row * 1.9,
+            w: 5.4,
+            h: 1.45,
+            valign: 'middle',
+            fontFace: FONT_SERIF,
+            fontSize: 14.5,
+            color: PALETTE.ink,
+          });
+        });
+        s.addText(`Từ khóa: ${g.mysteryKeyword || ''}`, {
+          x: 0.75,
+          y: 5.9,
+          w: 11.83,
+          h: 0.65,
+          align: 'center',
+          fontFace: FONT_SERIF,
+          fontSize: 18,
+          bold: true,
+          color: PALETTE.emerald,
+        });
+      } else if (g.choices) {
+        s.addShape('roundRect', {
+          x: 0.75,
+          y: 2.0,
+          w: 7.3,
+          h: 1.45,
+          rectRadius: 0.12,
+          fill: { color: PALETTE.white },
+          line: { color: PALETTE.royalBlue, width: 1.5 },
+        });
+        addMathText(s, g.duelPrompt || '', {
+          x: 0.95,
+          y: 2.08,
+          w: 6.9,
+          h: 1.3,
+          valign: 'middle',
+          fontFace: FONT_SERIF,
+          fontSize: 14.5,
+          bold: true,
+          color: PALETTE.ink,
+        });
+        g.choices.slice(0, 3).forEach((ch, idx) => {
+          s.addShape('roundRect', {
+            x: 0.75,
+            y: 3.6 + idx * 0.95,
+            w: 7.3,
+            h: 0.8,
+            rectRadius: 0.1,
+            fill: { color: ch.isWinner ? PALETTE.emeraldSoft : PALETTE.white },
+            line: { color: ch.isWinner ? PALETTE.emerald : PALETTE.hairline, width: 1.4 },
+          });
+          addMathText(s, `${ch.label}. ${ch.text}`, {
+            x: 0.95,
+            y: 3.65 + idx * 0.95,
+            w: 6.9,
+            h: 0.7,
+            valign: 'middle',
+            fontFace: FONT_SERIF,
+            fontSize: 13.5,
+            color: PALETTE.ink,
+          });
+        });
+        drawPhysicsDiagram(s, slideData.diagram, 8.3, 2.0, 4.28, 4.35, formatMathTextToPlain(g.duelExplanation || ''));
+      }
+      break;
+    }
+
+    case 'warmup_phenomenon': {
+      drawNavyWaveChrome(s, slideNum);
+      const q = slideData.drivingQuestion;
+      const hl = slideData.highlightPhrase;
+      const hlIdx = hl ? q.indexOf(hl) : -1;
+      const runs: pptxgen.TextProps[] =
+        hlIdx >= 0
+          ? [
+              { text: q.slice(0, hlIdx), options: { color: '13294B', bold: true } },
+              {
+                text: ` ${hl} `,
+                options: {
+                  color: PALETTE.highlightBlue,
+                  bold: true,
+                  italic: true,
+                  highlight: PALETTE.highlightYellow,
+                },
+              },
+              { text: q.slice(hlIdx + hl.length), options: { color: '13294B', bold: true } },
+            ]
+          : [{ text: q, options: { color: '13294B', bold: true } }];
+
+      s.addText(runs, {
+        x: 1.55,
+        y: 1.4,
+        w: 5.95,
+        h: 2.75,
+        align: 'center',
+        valign: 'middle',
+        fontFace: FONT_SERIF,
+        fontSize: 22,
+      });
+      s.addText(slideData.scenario, {
+        x: 1.55,
+        y: 4.3,
+        w: 5.95,
+        h: 1.45,
+        align: 'center',
+        fontFace: FONT_SERIF,
+        fontSize: 14,
+        color: PALETTE.slate,
+      });
+      drawPhysicsDiagram(s, slideData.diagram, 7.68, 1.35, 4.1, 4.45);
+      break;
+    }
+
+    case 'title_cover': {
+      s.background = { color: PALETTE.coverBg };
+      // Soft meadow hills bottom
+      s.addShape('wave', {
+        x: -0.2,
+        y: 5.85,
+        w: 13.73,
+        h: 1.85,
+        fill: { color: 'A3D977' },
+      });
+      // Centered white card
+      s.addShape('roundRect', {
+        x: 2.35,
+        y: 1.75,
+        w: 8.63,
+        h: 3.15,
+        rectRadius: 0.35,
+        fill: { color: PALETTE.white },
+        line: { color: 'BAE6FD', width: 1.2 },
+      });
+      // Yellow-cream "Bài ...:" tab at top center
+      s.addShape('roundRect', {
+        x: 4.9,
+        y: 1.22,
+        w: 3.53,
+        h: 0.85,
+        rectRadius: 0.14,
+        fill: { color: PALETTE.coverTab },
+      });
+      s.addText(slideData.lessonCodeTag, {
+        x: 4.9,
+        y: 1.24,
+        w: 3.53,
+        h: 0.81,
+        align: 'center',
+        valign: 'middle',
+        fontFace: FONT_SERIF,
+        fontSize: 24,
+        bold: true,
+        color: PALETTE.coverTabText,
+      });
+      s.addText(slideData.lessonTitle.toUpperCase(), {
+        x: 2.65,
+        y: 2.25,
+        w: 8.03,
+        h: 2.35,
+        align: 'center',
+        valign: 'middle',
+        fontFace: FONT_SERIF,
+        fontSize: 33,
+        bold: true,
+        color: PALETTE.coverRed,
+      });
+      s.addText(`${slideData.textbookLine} · ${slideData.gradeBadge}`, {
+        x: 2.0,
+        y: 5.2,
+        w: 9.33,
+        h: 0.48,
+        align: 'center',
+        fontFace: FONT_SERIF,
+        fontSize: 18,
+        bold: true,
+        color: PALETTE.coverBlue,
+      });
+      s.addText(slideData.methodLine, {
+        x: 2.0,
+        y: 5.75,
+        w: 9.33,
+        h: 0.45,
+        align: 'center',
+        fontFace: FONT_SERIF,
+        fontSize: 14,
+        bold: true,
+        color: PALETTE.teal,
+      });
+      break;
+    }
+
+    case 'lesson_outline': {
+      drawSkyLotusChrome(s, slideData.lessonBanner, slideNum);
+      s.addText(slideData.heading, {
+        x: 1.5,
+        y: 1.15,
+        w: 10.33,
+        h: 0.65,
+        align: 'center',
+        fontFace: FONT_SERIF,
+        fontSize: 28,
+        bold: true,
+        color: 'EF4444',
+      });
+      s.addShape('roundRect', {
+        x: 1.5,
+        y: 2.05,
+        w: 10.33,
+        h: 3.35,
+        rectRadius: 0.3,
+        fill: { color: PALETTE.white },
+        line: { color: PALETTE.royalBlue, width: 2.2 },
+      });
+      s.addText(slideData.sections.join('\n\n'), {
+        x: 2.15,
+        y: 2.35,
+        w: 9.03,
+        h: 2.75,
+        valign: 'middle',
+        fontFace: FONT_SERIF,
+        fontSize: 23,
+        bold: true,
+        color: PALETTE.ink,
+      });
+      s.addText(slideData.methodNote, {
+        x: 1.5,
+        y: 5.75,
+        w: 10.33,
+        h: 0.48,
+        align: 'center',
+        fontFace: FONT_SERIF,
+        fontSize: 14,
+        italic: true,
+        color: PALETTE.cobalt,
+      });
+      break;
+    }
+
+    case 'section_focus': {
+      drawSkyLotusChrome(s, slideData.lessonBanner, slideNum);
+      s.addShape('octagon', {
+        x: 1.45,
+        y: 1.55,
+        w: 10.43,
+        h: 4.15,
+        fill: { color: PALETTE.white },
+        line: { color: PALETTE.limeOctagon, width: 5.5 },
+      });
+      s.addText(slideData.sectionTitle, {
+        x: 2.05,
+        y: 2.15,
+        w: 9.23,
+        h: 2.0,
+        align: 'center',
+        valign: 'middle',
+        fontFace: FONT_SERIF,
+        fontSize: 28,
+        bold: true,
+        color: PALETTE.ink,
+      });
+      addMathText(s, slideData.goalText, {
+        x: 2.25,
+        y: 4.3,
+        w: 8.83,
+        h: 0.9,
+        align: 'center',
+        fontFace: FONT_SERIF,
+        fontSize: 15,
+        italic: true,
+        color: PALETTE.slate,
+      });
+      break;
+    }
+
+    case 'inquiry_visual': {
+      drawSkyLotusChrome(s, slideData.lessonBanner, slideNum);
+      s.addText(slideData.sectionTag, {
+        x: 0.85,
+        y: 0.85,
+        w: 11.63,
+        h: 0.5,
+        fontFace: FONT_SERIF,
+        fontSize: 20,
+        bold: true,
+        color: PALETTE.ink,
+      });
+      drawPhysicsDiagram(s, slideData.diagram, 0.85, 1.5, 6.7, 5.05, formatMathTextToPlain(slideData.caption));
+      s.addShape('wedgeEllipseCallout', {
+        x: 7.85,
+        y: 1.85,
+        w: 4.7,
+        h: 3.9,
+        fill: { color: PALETTE.white },
+        line: { color: PALETTE.royalBlue, width: 2.2 },
+      });
+      addMathText(s, slideData.questions.join('\n\n'), {
+        x: 8.3,
+        y: 2.35,
+        w: 3.8,
+        h: 2.9,
+        align: 'center',
+        valign: 'middle',
+        fontFace: FONT_SERIF,
+        fontSize: 16,
+        color: PALETTE.ink,
+      });
+      break;
+    }
+
+    case 'core_concept': {
+      drawSkyLotusChrome(s, slideData.lessonBanner, slideNum);
+      s.addText(slideData.sectionTitle, {
+        x: 0.85,
+        y: 0.9,
+        w: 11.63,
+        h: 0.52,
+        fontFace: FONT_SERIF,
+        fontSize: 21,
+        bold: true,
+        color: PALETTE.ink,
+      });
+      s.addShape('roundRect', {
+        x: 1.05,
+        y: 1.55,
+        w: 11.23,
+        h: 4.95,
+        rectRadius: 0.35,
+        fill: { color: PALETTE.iceBlue },
+        line: { color: PALETTE.royalBlue, width: 2.2 },
+      });
+      addMathText(s, slideData.bullets.map((b) => `- ${b}`).join('\n'), {
+        x: 1.45,
+        y: 1.82,
+        w: 10.43,
+        h: 1.9,
+        fontFace: FONT_SERIF,
+        fontSize: 18,
+        color: PALETTE.ink,
+        lineSpacingMultiple: 1.35,
+      });
+      addMathText(s, slideData.formula, {
+        x: 1.45,
+        y: 3.82,
+        w: 10.43,
+        h: 0.9,
+        align: 'center',
+        valign: 'middle',
+        fontFace: FONT_SERIF,
+        fontSize: 24,
+        bold: true,
+        color: PALETTE.ink,
+      });
+      addMathText(s, `- ${slideData.variableNotes}\nLưu ý: ${slideData.scopeNote}`, {
+        x: 1.45,
+        y: 4.85,
+        w: 10.43,
+        h: 1.4,
+        fontFace: FONT_SERIF,
+        fontSize: 15.5,
+        color: PALETTE.slate,
+      });
+      break;
+    }
+
+    case 'worksheet_task': {
+      drawPlaidWorksheetChrome(s, slideNum);
+      s.addText(slideData.worksheetTitle, {
+        x: 1.1,
+        y: 0.65,
+        w: 11.13,
+        h: 0.65,
+        align: 'center',
+        fontFace: FONT_SERIF,
+        fontSize: 28,
+        color: PALETTE.brownFrame,
+      });
+      let cursorY = 1.45;
+      slideData.groups.forEach((grp) => {
+        s.addText(grp.label, {
+          x: 1.15,
+          y: cursorY,
+          w: 6.75,
+          h: 0.45,
+          fontFace: FONT_SERIF,
+          fontSize: 15.5,
+          bold: true,
+          color: PALETTE.ink,
+        });
+        cursorY += 0.46;
+        addMathText(s, grp.tasks.join('\n'), {
+          x: 1.25,
+          y: cursorY,
+          w: 6.65,
+          h: Math.max(0.9, grp.tasks.length * 0.55),
+          fontFace: FONT_SERIF,
+          fontSize: 15,
+          color: PALETTE.ink,
+          lineSpacingMultiple: 1.28,
+        });
+        cursorY += Math.max(0.95, grp.tasks.length * 0.58) + 0.25;
+      });
+      drawPhysicsDiagram(s, slideData.diagram, 8.15, 1.45, 4.15, 5.15, formatMathTextToPlain(slideData.diagramCaption || ''));
+      break;
+    }
+
+    case 'worksheet_solution': {
+      drawPlaidWorksheetChrome(s, slideNum);
+      s.addText(slideData.solutionTitle, {
+        x: 1.1,
+        y: 0.65,
+        w: 11.13,
+        h: 0.65,
+        align: 'center',
+        fontFace: FONT_SERIF,
+        fontSize: 26,
+        color: PALETTE.brownFrame,
+      });
+      let cursorY = 1.45;
+      slideData.sections.forEach((sec) => {
+        s.addText(sec.label, {
+          x: 1.15,
+          y: cursorY,
+          w: 6.75,
+          h: 0.45,
+          fontFace: FONT_SERIF,
+          fontSize: 16,
+          bold: true,
+          color: PALETTE.brownFrame,
+        });
+        cursorY += 0.46;
+        addMathText(s, sec.bullets.map((b) => `- ${b}`).join('\n'), {
+          x: 1.25,
+          y: cursorY,
+          w: 6.65,
+          h: Math.max(1.1, sec.bullets.length * 0.62),
+          fontFace: FONT_SERIF,
+          fontSize: 15,
+          color: PALETTE.ink,
+          lineSpacingMultiple: 1.3,
+        });
+        cursorY += Math.max(1.15, sec.bullets.length * 0.64) + 0.25;
+      });
+      drawPhysicsDiagram(s, slideData.diagram, 8.15, 1.45, 4.15, 5.15, formatMathTextToPlain(slideData.diagramCaption || ''));
+      break;
+    }
+
+    case 'experiment_design': {
+      drawPlaidWorksheetChrome(s, slideNum);
+      s.addText(slideData.title, {
+        x: 1.1,
+        y: 0.62,
+        w: 11.13,
+        h: 0.55,
+        align: 'center',
+        fontFace: FONT_SERIF,
+        fontSize: 22,
+        bold: true,
+        color: PALETTE.brownFrame,
+      });
+      addMathText(
+        s,
+        `1. Dụng cụ:\n${slideData.apparatus.map((a) => `• ${a}`).join('\n')}\n2. Các bước đo:\n${slideData.procedureSteps.map((p, i) => `${i + 1}) ${p}`).join('\n')}`,
+        {
+          x: 1.15,
+          y: 1.25,
+          w: 6.9,
+          h: 2.95,
+          fontFace: FONT_SERIF,
+          fontSize: 12.5,
+          color: PALETTE.ink,
+        }
+      );
+      drawPhysicsDiagram(s, slideData.diagram, 8.2, 1.25, 4.1, 2.95, 'Sơ đồ thí nghiệm');
+      const tableRows: pptxgen.TableRow[] = [
+        slideData.tableHeaders.map((h) => ({
+          text: formatMathTextToPlain(h),
+          options: {
+            bold: true,
+            fontFace: FONT_SERIF,
+            fontSize: 11,
+            fill: { color: PALETTE.brownFrame },
+            color: PALETTE.white,
+            align: 'center' as const,
+          },
+        })),
+        ...['Lần 1', 'Lần 2', 'Lần 3'].map((rowLabel) =>
+          slideData.tableHeaders.map((_, cIdx) => ({
+            text: cIdx === 0 ? rowLabel : '',
+            options: {
+              fontFace: FONT_SERIF,
+              fontSize: 11,
+              fill: { color: PALETTE.white },
+              color: PALETTE.ink,
+              align: 'center' as const,
+            },
+          }))
+        ),
+      ];
+      s.addTable(tableRows, {
+        x: 1.15,
+        y: 4.38,
+        w: 11.15,
+        rowH: 0.52,
+        border: { type: 'solid', color: PALETTE.hairline, pt: 1 },
+      });
+      break;
+    }
+
+    case 'paradox_resolution': {
+      drawNavyWaveChrome(s, slideNum, slideData.title);
+      const body = slideData.points
+        .slice(0, 3)
+        .map((pt) => `- ${pt.heading}:\n  ${pt.detail}`)
+        .join('\n\n');
+      addMathText(s, `${body}\n\n⇒ ${slideData.conclusion}`, {
+        x: 1.55,
+        y: 1.48,
+        w: 10.23,
+        h: 4.55,
+        valign: 'middle',
+        fontFace: FONT_SERIF,
+        fontSize: 15.5,
+        color: '13294B',
+        lineSpacingMultiple: 1.28,
+      });
+      break;
+    }
+
+    case 'secret_code_cover': {
+      s.background = { color: 'D9F99D' };
+      s.addShape('roundRect', {
+        x: 1.85,
+        y: 1.05,
+        w: 9.63,
+        h: 5.35,
+        rectRadius: 0.35,
+        fill: { color: PALETTE.white },
+        line: { color: 'F59E0B', width: 3.5 },
+      });
+      s.addText(slideData.gameTitle, {
+        x: 2.2,
+        y: 1.35,
+        w: 8.93,
+        h: 1.7,
+        align: 'center',
+        valign: 'middle',
+        fontFace: FONT_SERIF,
+        fontSize: 36,
+        bold: true,
+        color: 'EA580C',
+      });
+      s.addText(slideData.subtitle, {
+        x: 2.2,
+        y: 3.1,
+        w: 8.93,
+        h: 0.55,
+        align: 'center',
+        fontFace: FONT_SERIF,
+        fontSize: 16,
+        bold: true,
+        color: PALETTE.slate,
+      });
+      slideData.codeSteps.forEach((st, idx) => {
+        const col = idx % 2;
+        const row = Math.floor(idx / 2);
+        s.addShape('roundRect', {
+          x: 2.3 + col * 4.45,
+          y: 3.9 + row * 1.05,
+          w: 4.25,
+          h: 0.82,
+          rectRadius: 0.14,
+          fill: { color: PALETTE.amberSoft },
+          line: { color: PALETTE.amberBorder, width: 1.2 },
+        });
+        s.addText(st, {
+          x: 2.42 + col * 4.45,
+          y: 3.94 + row * 1.05,
+          w: 4.01,
+          h: 0.74,
+          valign: 'middle',
+          fontFace: FONT_SERIF,
+          fontSize: 13.5,
+          bold: true,
+          color: PALETTE.amber,
+        });
+      });
+      break;
+    }
+
+    case 'secret_code_fill': {
+      drawSkyLotusChrome(s, slideData.lessonBanner, slideNum);
+      s.addText(slideData.questionLabel, {
+        x: 0.85,
+        y: 0.82,
+        w: 11.63,
+        h: 0.55,
+        align: 'center',
+        fontFace: FONT_SERIF,
+        fontSize: 24,
+        bold: true,
+        color: PALETTE.ink,
+      });
+      addMathText(s, slideData.instruction, {
+        x: 0.85,
+        y: 1.38,
+        w: 11.63,
+        h: 0.42,
+        fontFace: FONT_SERIF,
+        fontSize: 17,
+        color: PALETTE.ink,
+      });
+      drawPhysicsDiagram(s, slideData.diagram, 0.85, 1.95, 6.1, 4.45);
+      s.addShape('wedgeEllipseCallout', {
+        x: 7.25,
+        y: 2.05,
+        w: 5.3,
+        h: 4.1,
+        fill: { color: PALETTE.white },
+        line: { color: 'F472B6', width: 2.2 },
+      });
+      s.addText(
+        [
+          { text: formatMathTextToPlain(slideData.beforeBlank1), options: { color: PALETTE.ink } },
+          { text: formatMathTextToPlain(slideData.blank1Answer), options: { color: PALETTE.crimson, bold: true, underline: { style: 'sng' } } },
+          { text: formatMathTextToPlain(slideData.betweenBlanks), options: { color: PALETTE.ink } },
+          { text: formatMathTextToPlain(slideData.blank2Answer), options: { color: PALETTE.crimson, bold: true, underline: { style: 'sng' } } },
+          { text: formatMathTextToPlain(slideData.afterBlank2), options: { color: PALETTE.ink } },
+        ],
+        {
+          x: 7.75,
+          y: 2.55,
+          w: 4.3,
+          h: 3.1,
+          align: 'center',
+          valign: 'middle',
+          fontFace: FONT_SERIF,
+          fontSize: 17.5,
+        }
+      );
+      break;
+    }
+
+    case 'secret_code_mcq': {
+      drawCreamGridChrome(s, slideNum, 'question');
+      drawCoralMcqLayout(
+        s,
+        slideData.questionLabel,
+        slideData.prompt,
+        slideData.options,
+        slideData.correctIndex,
+        slideData.explanation
+      );
+      break;
+    }
+
+    case 'practice_true_false': {
+      drawSkyLotusChrome(s, slideData.lessonBanner, slideNum);
+      s.addShape('roundRect', {
+        x: 0.75,
+        y: 0.9,
+        w: 11.83,
+        h: 1.1,
+        rectRadius: 0.14,
+        fill: { color: PALETTE.white },
+        line: { color: PALETTE.royalBlue, width: 1.6 },
+      });
+      addMathText(s, slideData.contextPrompt, {
+        x: 0.95,
+        y: 0.96,
+        w: 11.43,
+        h: 0.98,
+        valign: 'middle',
+        fontFace: FONT_SERIF,
+        fontSize: 15,
+        bold: true,
+        color: PALETTE.ink,
+      });
+      slideData.statements.slice(0, 4).forEach((st, idx) => {
+        const sy = 2.15 + idx * 1.15;
+        s.addShape('roundRect', {
+          x: 0.75,
+          y: sy,
+          w: 11.83,
+          h: 1.0,
+          rectRadius: 0.12,
+          fill: { color: PALETTE.white },
+          line: { color: PALETTE.hairline, width: 1 },
+        });
+        addMathText(s, `${st.label}) ${st.statement}`, {
+          x: 0.95,
+          y: sy + 0.08,
+          w: 9.2,
+          h: 0.84,
+          valign: 'middle',
+          fontFace: FONT_SERIF,
+          fontSize: 14,
+          color: PALETTE.ink,
+        });
+        s.addText(st.isTrue ? 'ĐÚNG' : 'SAI', {
+          x: 10.4,
+          y: sy + 0.2,
+          w: 1.9,
+          h: 0.6,
+          align: 'center',
+          valign: 'middle',
+          fontFace: FONT_SERIF,
+          fontSize: 14.5,
+          bold: true,
+          color: st.isTrue ? PALETTE.emerald : PALETTE.crimson,
+        });
+      });
+      break;
+    }
+
+    case 'stem_challenge': {
+      drawSkyLotusChrome(s, slideData.challengeTitle, slideNum);
+      s.addShape('roundRect', {
+        x: 0.75,
+        y: 0.95,
+        w: 6.9,
+        h: 5.55,
+        rectRadius: 0.18,
+        fill: { color: PALETTE.white },
+        line: { color: PALETTE.royalBlue, width: 1.6 },
+      });
+      addMathText(s, `${slideData.kicker}\n\n${slideData.contextText}\n\nTiêu chí:\n${slideData.criteria.map((c, i) => `${i + 1}. ${c}`).join('\n')}`, {
+        x: 1.0,
+        y: 1.15,
+        w: 6.4,
+        h: 5.15,
+        fontFace: FONT_SERIF,
+        fontSize: 15,
+        color: PALETTE.ink,
+      });
+      drawPhysicsDiagram(s, slideData.diagram, 7.9, 0.95, 4.65, 5.55);
+      break;
+    }
+
+    case 'stem_application': {
+      drawSkyLotusChrome(s, slideData.lessonBanner, slideNum);
+      s.addShape('roundRect', {
+        x: 0.75,
+        y: 0.95,
+        w: 6.9,
+        h: 5.55,
+        rectRadius: 0.18,
+        fill: { color: PALETTE.white },
+        line: { color: PALETTE.royalBlue, width: 1.6 },
+      });
+      addMathText(
+        s,
+        `${slideData.taskTitle}\n\n${slideData.steps.map((st, i) => `${i + 1}. ${st}`).join('\n')}\n\nÝ nghĩa thực tiễn: ${slideData.takeaway}`,
+        {
+          x: 1.0,
+          y: 1.15,
+          w: 6.4,
+          h: 5.15,
+          fontFace: FONT_SERIF,
+          fontSize: 14.5,
+          color: PALETTE.ink,
+        }
+      );
+      drawPhysicsDiagram(s, slideData.diagram, 7.9, 0.95, 4.65, 5.55);
+      break;
+    }
+
+    default: {
+      drawSkyLotusChrome(s, planFallbackTitle(slideData), slideNum);
+      break;
+    }
+  }
+}
+
+function planFallbackTitle(slideData: DeckSlide): string {
+  return 'lessonBanner' in slideData ? slideData.lessonBanner : 'Bài giảng Vật lí THPT';
+}
+
+export function createLessonPlanPresentation(
+  plan: LessonPlan,
+  preferredGame?: WarmupGameType
+): pptxgen {
+  const pres = new pptxgen();
+  pres.layout = 'LAYOUT_WIDE';
+  pres.author = 'Trợ lý Thiết kế Kế hoạch Bài dạy Vật lí THPT';
+  pres.subject = `Bài giảng Vật lí ${plan.input.grade} - ${plan.input.lessonTitle}`;
+  pres.title = plan.title;
+
+  const slides = buildLessonSlideDeck(plan, preferredGame);
+  slides.forEach((slideData, idx) => {
+    renderSlideToPptx(pres, slideData, idx + 1);
   });
 
   return pres;
 }
 
-export async function exportLessonPlanToPowerPoint(plan: LessonPlan): Promise<void> {
-  const pres = createLessonPlanPresentation(plan);
+export async function exportLessonPlanToPowerPoint(
+  plan: LessonPlan,
+  preferredGame?: WarmupGameType
+): Promise<void> {
+  const pres = createLessonPlanPresentation(plan, preferredGame);
   const lessonName = plan.input.lessonTitle || plan.title;
   const grade = plan.input.grade;
   const safeName = slugifyFileName(lessonName);

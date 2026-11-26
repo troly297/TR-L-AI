@@ -50,57 +50,105 @@ export function MagneticFluxSim() {
       ctx.scale(targetW / W, targetH / H);
       ctx.clearRect(0, 0, W, H);
 
-      // Clean lab background & subtle technical grid
-      ctx.fillStyle = '#f8fafc';
+      // Bright sunlit lab backdrop & warm oak workbench
+      const bgGrad = ctx.createLinearGradient(0, 0, 0, H);
+      bgGrad.addColorStop(0, '#f4faff');
+      bgGrad.addColorStop(1, '#e8f4fc');
+      ctx.fillStyle = bgGrad;
       ctx.fillRect(0, 0, W, H);
-      ctx.strokeStyle = '#e2e8f0';
+
+      ctx.strokeStyle = 'rgba(14, 165, 233, 0.08)';
       ctx.lineWidth = 0.75;
       for (let gx = 40; gx < W; gx += 40) {
         ctx.beginPath();
         ctx.moveTo(gx, 0);
-        ctx.lineTo(gx, H);
+        ctx.lineTo(gx, H - 22);
         ctx.stroke();
       }
-      for (let gy = 40; gy < H; gy += 40) {
+      for (let gy = 40; gy < H - 22; gy += 40) {
         ctx.beginPath();
         ctx.moveTo(0, gy);
         ctx.lineTo(W, gy);
         ctx.stroke();
       }
 
-      // Magnet Poles: Left (N) and Right (S)
-      const poleY = 38;
-      const poleH = 204;
-      const poleW = 54;
+      const benchY = H - 22;
+      const benchGrad = ctx.createLinearGradient(0, benchY, 0, H);
+      benchGrad.addColorStop(0, '#eab676');
+      benchGrad.addColorStop(0.25, '#d99b52');
+      benchGrad.addColorStop(1, '#b77935');
+      ctx.fillStyle = benchGrad;
+      ctx.fillRect(0, benchY, W, 22);
+      ctx.strokeStyle = '#925b22';
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.moveTo(0, benchY);
+      ctx.lineTo(W, benchY);
+      ctx.stroke();
+
+      // Magnet Poles: Left (N) and Right (S) with 3D bevel, cast shadow & mounting brackets
+      const poleY = 36;
+      const poleH = 200;
+      const poleW = 56;
+      const sX = 564;
+
+      // Cast shadows & steel base brackets for N & S poles
+      [18, sX].forEach((px) => {
+        ctx.fillStyle = 'rgba(15, 23, 42, 0.14)';
+        ctx.beginPath();
+        ctx.ellipse(px + poleW / 2, benchY + 4, poleW * 0.72, 4, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = '#64748b';
+        ctx.strokeStyle = '#334155';
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.roundRect(px - 6, poleY + poleH - 4, poleW + 12, 24, 4);
+        ctx.fill();
+        ctx.stroke();
+      });
 
       const nGrad = ctx.createLinearGradient(18, poleY, 18 + poleW, poleY);
-      nGrad.addColorStop(0, '#991b1b');
-      nGrad.addColorStop(1, '#dc2626');
+      nGrad.addColorStop(0, '#dc2626');
+      nGrad.addColorStop(0.55, '#ef4444');
+      nGrad.addColorStop(1, '#b91c1c');
       ctx.fillStyle = nGrad;
       ctx.beginPath();
-      ctx.roundRect(18, poleY, poleW, poleH, 6);
+      ctx.roundRect(18, poleY, poleW, poleH, 8);
       ctx.fill();
-      ctx.strokeStyle = '#7f1d1d';
+      ctx.strokeStyle = '#991b1b';
       ctx.lineWidth = 1.5;
       ctx.stroke();
 
+      // Specular rim on N pole
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.25)';
+      ctx.beginPath();
+      ctx.roundRect(21, poleY + 4, 9, poleH - 8, 4);
+      ctx.fill();
+
       ctx.fillStyle = '#ffffff';
-      ctx.font = '700 22px "Plus Jakarta Sans", sans-serif';
+      ctx.font = '800 22px "Plus Jakarta Sans", sans-serif';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.fillText('N', 18 + poleW / 2, poleY + poleH / 2);
 
-      const sX = 564;
       const sGrad = ctx.createLinearGradient(sX, poleY, sX + poleW, poleY);
       sGrad.addColorStop(0, '#0284c7');
+      sGrad.addColorStop(0.45, '#0ea5e9');
       sGrad.addColorStop(1, '#0369a1');
       ctx.fillStyle = sGrad;
       ctx.beginPath();
-      ctx.roundRect(sX, poleY, poleW, poleH, 6);
+      ctx.roundRect(sX, poleY, poleW, poleH, 8);
       ctx.fill();
-      ctx.strokeStyle = '#0c4a6e';
+      ctx.strokeStyle = '#075985';
       ctx.lineWidth = 1.5;
       ctx.stroke();
+
+      // Specular rim on S pole
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.25)';
+      ctx.beginPath();
+      ctx.roundRect(sX + 3, poleY + 4, 9, poleH - 8, 4);
+      ctx.fill();
 
       ctx.fillStyle = '#ffffff';
       ctx.fillText('S', sX + poleW / 2, poleY + poleH / 2);
@@ -111,14 +159,13 @@ export function MagneticFluxSim() {
       const lineCount = Math.max(4, Math.min(11, Math.round(bTesla * 9)));
       for (let i = 0; i < lineCount; i++) {
         const y = poleY + 18 + (i * (poleH - 36)) / Math.max(1, lineCount - 1);
-        ctx.strokeStyle = 'rgba(2, 132, 199, 0.55)';
-        ctx.lineWidth = 1.75;
+        ctx.strokeStyle = 'rgba(14, 165, 233, 0.55)';
+        ctx.lineWidth = 1.8;
         ctx.beginPath();
         ctx.moveTo(fieldLeft, y);
         ctx.lineTo(fieldRight, y);
         ctx.stroke();
 
-        // Two intermediate arrowheads per line
         [fieldLeft + (fieldRight - fieldLeft) * 0.22, fieldRight - 14].forEach((ax) => {
           ctx.fillStyle = '#0284c7';
           ctx.beginPath();
@@ -132,31 +179,82 @@ export function MagneticFluxSim() {
 
       // Field caption badge
       ctx.fillStyle = '#0369a1';
-      ctx.font = '600 12px "IBM Plex Mono", monospace';
+      ctx.font = '700 12px "IBM Plex Mono", monospace';
       ctx.textAlign = 'left';
       ctx.textBaseline = 'alphabetic';
-      ctx.fillText(`Cảm ứng từ đều B = ${bTesla.toFixed(2)} T`, fieldLeft + 4, 24);
+      ctx.fillText(`Cảm ứng từ đều B = ${bTesla.toFixed(2)} T`, fieldLeft + 4, 22);
 
-      // Central rotating coil frame (perspective 3D loop)
+      // Central rotating coil frame (perspective 3D loop) & bearing stand
       const cx = (fieldLeft + fieldRight) / 2;
-      const cy = H / 2;
-      const loopH = 104 + (areaCm2 / 400) * 60;
+      const cy = H / 2 - 6;
+      const loopH = 98 + (areaCm2 / 400) * 56;
       const loopW = 72;
       const cosA = Math.cos(rad);
       const sinA = Math.sin(rad);
 
-      // Rotating axis shaft (top & bottom bearings)
-      ctx.strokeStyle = '#64748b';
-      ctx.lineWidth = 3;
+      // Frosted acrylic/steel central axis base stand
+      ctx.fillStyle = '#475569';
       ctx.beginPath();
-      ctx.moveTo(cx, cy - loopH / 2 - 22);
-      ctx.lineTo(cx, cy + loopH / 2 + 22);
-      ctx.stroke();
-      ctx.fillStyle = '#334155';
-      ctx.fillRect(cx - 8, cy - loopH / 2 - 24, 16, 6);
-      ctx.fillRect(cx - 8, cy + loopH / 2 + 18, 16, 6);
+      ctx.roundRect(cx - 26, benchY - 12, 52, 12, 4);
+      ctx.fill();
 
-      // Projected corner offsets
+      // Chrome rotating axis shaft (top & bottom bearings)
+      const shaftGrad = ctx.createLinearGradient(cx - 3, 0, cx + 3, 0);
+      shaftGrad.addColorStop(0, '#64748b');
+      shaftGrad.addColorStop(0.5, '#f1f5f9');
+      shaftGrad.addColorStop(1, '#475569');
+      ctx.fillStyle = shaftGrad;
+      ctx.fillRect(cx - 2.5, cy - loopH / 2 - 22, 5, loopH + 44 + (benchY - 12 - (cy + loopH / 2 + 22)));
+
+      ctx.fillStyle = '#334155';
+      ctx.beginPath();
+      ctx.roundRect(cx - 9, cy - loopH / 2 - 24, 18, 7, 3);
+      ctx.roundRect(cx - 9, cy + loopH / 2 + 14, 18, 7, 3);
+      ctx.fill();
+
+      // Dual slip-ring commutator rings & carbon brushes near bottom of shaft
+      const slipY = benchY - 27;
+      [slipY - 6, slipY + 3].forEach((ry, idx) => {
+        ctx.fillStyle = '#f59e0b';
+        ctx.strokeStyle = '#92400e';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.roundRect(cx - 8, ry, 16, 6, 2);
+        ctx.fill();
+        ctx.stroke();
+
+        // Carbon brush contact on right side of slip ring
+        ctx.fillStyle = idx === 0 ? '#ef4444' : '#1e293b';
+        ctx.fillRect(cx + 8, ry + 1, 7, 4);
+      });
+
+      // Curved insulated test leads routing cleanly from brushes to Galvanometer terminals
+      const gPanelX = 636;
+      const gPanelY = 16;
+      const gPanelW = 168;
+      const gPanelH = 238;
+      const termNegX = gPanelX + 32;
+      const termPosX = gPanelX + gPanelW - 32;
+      const termY = gPanelY + gPanelH - 12;
+
+      ctx.lineCap = 'round';
+      // Dark blue/black (-) lead
+      ctx.strokeStyle = '#1e293b';
+      ctx.lineWidth = 2.6;
+      ctx.beginPath();
+      ctx.moveTo(cx + 15, slipY + 6);
+      ctx.bezierCurveTo(cx + 95, benchY + 6, termNegX - 35, benchY + 4, termNegX, termY);
+      ctx.stroke();
+
+      // Bright red (+) lead
+      ctx.strokeStyle = '#ef4444';
+      ctx.lineWidth = 2.6;
+      ctx.beginPath();
+      ctx.moveTo(cx + 15, slipY - 3);
+      ctx.bezierCurveTo(cx + 130, benchY - 8, termPosX - 60, benchY + 8, termPosX, termY);
+      ctx.stroke();
+
+      // Projected corner offsets for rotating copper coil
       const dx = sinA * loopW;
       const halfY = loopH / 2;
       const skewY = 16 * cosA;
@@ -165,12 +263,12 @@ export function MagneticFluxSim() {
       const p3 = { x: cx + dx, y: cy + halfY + skewY * 0.6 };
       const p4 = { x: cx - dx, y: cy + halfY - skewY * 0.4 };
 
-      // Translucent flux window inside coil
+      // Translucent luminous flux window inside coil
       const fluxStrength = Math.abs(cosA);
       ctx.fillStyle =
         cosA >= 0
-          ? `rgba(16, 185, 129, ${0.12 + 0.16 * fluxStrength})`
-          : `rgba(245, 158, 11, ${0.12 + 0.16 * fluxStrength})`;
+          ? `rgba(16, 185, 129, ${0.14 + 0.18 * fluxStrength})`
+          : `rgba(245, 158, 11, ${0.14 + 0.18 * fluxStrength})`;
       ctx.beginPath();
       ctx.moveTo(p1.x, p1.y);
       ctx.lineTo(p2.x, p2.y);
@@ -179,31 +277,35 @@ export function MagneticFluxSim() {
       ctx.closePath();
       ctx.fill();
 
-      // Multi-turn copper frame outline
-      const coilThickness = Math.min(8, 3 + Math.floor(turnsN / 10));
+      // Multi-turn gleaming copper-gold coil frame
+      const coilThickness = Math.min(9, 4 + Math.floor(turnsN / 10));
       ctx.strokeStyle = '#92400e';
-      ctx.lineWidth = coilThickness + 2;
+      ctx.lineWidth = coilThickness + 2.5;
       ctx.lineJoin = 'round';
       ctx.stroke();
 
-      ctx.strokeStyle = '#f59e0b';
+      const copperGrad = ctx.createLinearGradient(cx - 60, cy - halfY, cx + 60, cy + halfY);
+      copperGrad.addColorStop(0, '#f59e0b');
+      copperGrad.addColorStop(0.5, '#fde047');
+      copperGrad.addColorStop(1, '#d97706');
+      ctx.strokeStyle = copperGrad;
       ctx.lineWidth = coilThickness;
       ctx.stroke();
 
       // Reference dashed B vector from center for angle alpha
       ctx.setLineDash([4, 3]);
       ctx.strokeStyle = '#0284c7';
-      ctx.lineWidth = 1.5;
+      ctx.lineWidth = 1.6;
       ctx.beginPath();
       ctx.moveTo(cx, cy);
       ctx.lineTo(cx + 96, cy);
       ctx.stroke();
       ctx.setLineDash([]);
 
-      // Angle arc alpha between reference B (angle 0) and normal vector n (angle -rad)
+      // Angle arc alpha
       const arcR = 34;
-      ctx.strokeStyle = '#d97706';
-      ctx.fillStyle = 'rgba(217, 119, 6, 0.14)';
+      ctx.strokeStyle = '#f59e0b';
+      ctx.fillStyle = 'rgba(245, 158, 11, 0.18)';
       ctx.lineWidth = 1.8;
       ctx.beginPath();
       ctx.moveTo(cx, cy);
@@ -225,7 +327,6 @@ export function MagneticFluxSim() {
       ctx.lineTo(nx, ny);
       ctx.stroke();
 
-      // Arrowhead for n
       const nAngle = Math.atan2(ny - cy, nx - cx);
       ctx.fillStyle = '#d97706';
       ctx.beginPath();
@@ -239,64 +340,76 @@ export function MagneticFluxSim() {
       ctx.font = '700 13px "Plus Jakarta Sans", sans-serif';
       ctx.textAlign = 'center';
       ctx.fillText('n⃗', nx + 14 * cosA, ny - 14 * sinA + 4);
-      ctx.font = '600 11px "IBM Plex Mono", monospace';
+      ctx.font = '700 11px "IBM Plex Mono", monospace';
       ctx.fillText(`α=${angleDeg}°`, cx + 52, cy + 16);
 
-      // Right Panel: Analog Galvanometer (Điện kế cảm ứng G)
-      const gPanelX = 638;
-      const gPanelY = 20;
-      const gPanelW = 166;
-      const gPanelH = 240;
-
-      ctx.fillStyle = '#ffffff';
-      ctx.strokeStyle = '#cbd5e1';
-      ctx.lineWidth = 1.5;
+      // Right Panel: Realistic Analog Galvanometer (Điện kế cảm ứng G)
+      ctx.save();
+      ctx.shadowColor = 'rgba(15, 23, 42, 0.14)';
+      ctx.shadowBlur = 12;
+      ctx.shadowOffsetY = 4;
+      const bodyGrad = ctx.createLinearGradient(gPanelX, gPanelY, gPanelX, gPanelY + gPanelH);
+      bodyGrad.addColorStop(0, '#ffffff');
+      bodyGrad.addColorStop(1, '#f1f5f9');
+      ctx.fillStyle = bodyGrad;
       ctx.beginPath();
-      ctx.roundRect(gPanelX, gPanelY, gPanelW, gPanelH, 10);
+      ctx.roundRect(gPanelX, gPanelY, gPanelW, gPanelH, 12);
       ctx.fill();
+      ctx.restore();
+
+      ctx.strokeStyle = '#7dd3fc';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.roundRect(gPanelX, gPanelY, gPanelW, gPanelH, 12);
       ctx.stroke();
 
-      // Galvanometer title
       ctx.fillStyle = '#0f172a';
-      ctx.font = '700 12px "Plus Jakarta Sans", sans-serif';
+      ctx.font = '800 11.5px "Plus Jakarta Sans", sans-serif';
       ctx.textAlign = 'center';
-      ctx.fillText('ĐIỆN KẾ CẢM ỨNG (G)', gPanelX + gPanelW / 2, gPanelY + 24);
+      ctx.fillText('ĐIỆN KẾ CẢM ỨNG (G)', gPanelX + gPanelW / 2, gPanelY + 23);
 
-      // Dial arc
+      // Brass-bezel dial with ivory face and glossy glass reflection
       const dialCx = gPanelX + gPanelW / 2;
-      const dialCy = gPanelY + 132;
-      const dialR = 58;
+      const dialCy = gPanelY + 126;
+      const dialR = 56;
 
-      ctx.fillStyle = '#f8fafc';
-      ctx.strokeStyle = '#94a3b8';
-      ctx.lineWidth = 2;
+      ctx.fillStyle = '#fffbeb';
+      ctx.strokeStyle = '#d97706';
+      ctx.lineWidth = 3;
       ctx.beginPath();
-      ctx.arc(dialCx, dialCy, dialR + 8, Math.PI * 0.88, Math.PI * 2.12);
+      ctx.arc(dialCx, dialCy, dialR + 7, Math.PI * 0.88, Math.PI * 2.12);
       ctx.stroke();
       ctx.fill();
 
-      // Dial tick marks (-5 to +5)
+      // Subtle glossy glass reflection arc
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.75)';
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.arc(dialCx, dialCy, dialR - 3, Math.PI * 1.15, Math.PI * 1.65);
+      ctx.stroke();
+
       for (let t = -5; t <= 5; t++) {
         const theta = -Math.PI / 2 + (t / 5) * (Math.PI * 0.42);
         const rInner = t === 0 ? dialR - 14 : dialR - 9;
         ctx.strokeStyle = t === 0 ? '#0f172a' : '#64748b';
-        ctx.lineWidth = t === 0 ? 2 : 1.2;
+        ctx.lineWidth = t === 0 ? 2.2 : 1.2;
         ctx.beginPath();
         ctx.moveTo(dialCx + Math.cos(theta) * rInner, dialCy + Math.sin(theta) * rInner);
         ctx.lineTo(dialCx + Math.cos(theta) * (dialR - 1), dialCy + Math.sin(theta) * (dialR - 1));
         ctx.stroke();
       }
 
-      ctx.fillStyle = '#64748b';
-      ctx.font = '600 10px "IBM Plex Mono", monospace';
-      ctx.fillText('-', dialCx - 44, dialCy - 18);
+      ctx.fillStyle = '#475569';
+      ctx.font = '700 10px "IBM Plex Mono", monospace';
+      ctx.fillText('-', dialCx - 43, dialCy - 18);
       ctx.fillText('0', dialCx, dialCy - dialR + 18);
-      ctx.fillText('+', dialCx + 44, dialCy - 18);
+      ctx.fillText('+', dialCx + 43, dialCy - 18);
 
-      // Galvanometer needle
+      // Ruby needle with brass pivot cap
       const needleTheta = -Math.PI / 2 + normalizedEmf * (Math.PI * 0.4);
-      ctx.strokeStyle = '#dc2626';
-      ctx.lineWidth = 2.4;
+      ctx.strokeStyle = '#ef4444';
+      ctx.lineWidth = 2.6;
+      ctx.lineCap = 'round';
       ctx.beginPath();
       ctx.moveTo(dialCx, dialCy);
       ctx.lineTo(
@@ -305,27 +418,46 @@ export function MagneticFluxSim() {
       );
       ctx.stroke();
 
-      ctx.fillStyle = '#0f172a';
+      ctx.fillStyle = '#d97706';
+      ctx.strokeStyle = '#0f172a';
+      ctx.lineWidth = 1.2;
       ctx.beginPath();
-      ctx.arc(dialCx, dialCy, 5, 0, Math.PI * 2);
+      ctx.arc(dialCx, dialCy, 5.5, 0, Math.PI * 2);
       ctx.fill();
+      ctx.stroke();
 
-      // Bottom readout on panel
-      ctx.fillStyle = autoRotate ? '#047857' : '#64748b';
-      ctx.font = '600 11px "Plus Jakarta Sans", sans-serif';
+      // Status & readout
+      ctx.fillStyle = autoRotate ? '#059669' : '#64748b';
+      ctx.font = '700 10.5px "Plus Jakarta Sans", sans-serif';
       ctx.fillText(
         autoRotate ? 'e_cư ≠ 0 (Có dòng i)' : 'e_cư = 0 (Khung đứng yên)',
         dialCx,
-        gPanelY + 184
+        gPanelY + 174
       );
-      ctx.fillStyle = '#334155';
-      ctx.font = '500 10px "IBM Plex Mono", monospace';
+      ctx.fillStyle = '#0369a1';
+      ctx.font = '700 10.5px "IBM Plex Mono", monospace';
       ctx.fillText(
         hideValues ? 'Φ = ??? mWb' : `Φ = ${(fluxWb * 1000).toFixed(1)} mWb`,
         dialCx,
-        gPanelY + 208
+        gPanelY + 194
       );
-      ctx.fillText(`N = ${turnsN} vòng · S = ${areaCm2} cm²`, dialCx, gPanelY + 225);
+      ctx.fillStyle = '#475569';
+      ctx.font = '500 9.5px "IBM Plex Mono", monospace';
+      ctx.fillText(`N = ${turnsN} vòng · S = ${areaCm2} cm²`, dialCx, gPanelY + 210);
+
+      // Binding terminal posts (- black/slate, + red)
+      [
+        { x: termNegX, color: '#1e293b', label: '-' },
+        { x: termPosX, color: '#ef4444', label: '+' },
+      ].forEach((term) => {
+        ctx.fillStyle = term.color;
+        ctx.strokeStyle = '#f8fafc';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.arc(term.x, termY, 6, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+      });
 
       ctx.restore();
     };
@@ -336,14 +468,14 @@ export function MagneticFluxSim() {
   }, [bTesla, areaCm2, turnsN, angleDeg, rad, autoRotate, hideValues, fluxWb, normalizedEmf]);
 
   return (
-    <div className="bg-white border border-slate-200 rounded-xl p-6 space-y-5">
-      <div className="flex flex-wrap items-center justify-between gap-3">
+    <div className="bg-white/95 border border-sky-300 rounded-2xl p-6 space-y-5 shadow-sm shadow-sky-200/50">
+      <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-sky-100">
         <div>
-          <h2 className="text-lg font-bold text-slate-900">
+          <h2 className="text-lg font-extrabold text-slate-900">
             Từ thông &amp; Cảm ứng điện từ: Φ = N·B·S·cos(α) (Lớp 11–12)
           </h2>
           <p className="text-xs sm:text-sm text-slate-600">
-            Điều chỉnh cảm ứng từ B, diện tích S, số vòng N và góc α để quan sát số đường sức xuyên qua khung dây và kim điện kế G.
+            Điều chỉnh cảm ứng từ B, diện tích S, số vòng N và góc α để quan sát số đường sức xuyên qua khung dây đồng và kim điện kế G.
           </p>
         </div>
 
@@ -351,7 +483,7 @@ export function MagneticFluxSim() {
           <button
             type="button"
             onClick={() => setHideValues((v) => !v)}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg border border-amber-300 bg-amber-50 text-amber-900 hover:bg-amber-100"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-xl border border-amber-300 bg-amber-50 text-amber-900 hover:bg-amber-100 transition-colors"
           >
             {hideValues ? <Eye className="w-3.5 h-3.5" /> : <EyeOff className="w-3.5 h-3.5" />}
             {hideValues ? 'Hiện kết quả từ thông' : 'Ẩn số liệu để HS tự tính'}
@@ -359,7 +491,7 @@ export function MagneticFluxSim() {
           <button
             type="button"
             onClick={() => setAutoRotate((r) => !r)}
-            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold text-white bg-sky-600 hover:bg-sky-700 rounded-lg"
+            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-bold text-white bg-gradient-to-r from-sky-500 via-blue-600 to-teal-500 hover:from-sky-600 hover:via-blue-700 hover:to-teal-600 rounded-xl shadow-sm transition-all"
           >
             {autoRotate ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5" />}
             {autoRotate ? 'Dừng quay khung' : 'Quay khung liên tục'}
@@ -370,7 +502,7 @@ export function MagneticFluxSim() {
               setAutoRotate(false);
               setAngleDeg(0);
             }}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-lg"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-sky-800 bg-sky-50 hover:bg-sky-100 border border-sky-200 rounded-xl transition-colors"
           >
             <RotateCcw className="w-3.5 h-3.5" />
             α = 0°
@@ -379,10 +511,10 @@ export function MagneticFluxSim() {
       </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
-        <div className="p-3 bg-slate-50 border border-slate-200 rounded-lg space-y-1">
-          <div className="flex justify-between font-semibold">
+        <div className="p-3 bg-sky-50/70 border border-sky-200 rounded-xl space-y-1">
+          <div className="flex justify-between font-semibold text-slate-800">
             <span>Cảm ứng từ B</span>
-            <span className="tabular-nums text-sky-700">{bTesla.toFixed(2)} T</span>
+            <span className="tabular-nums text-sky-700 font-bold">{bTesla.toFixed(2)} T</span>
           </div>
           <input
             type="range"
@@ -394,10 +526,10 @@ export function MagneticFluxSim() {
             className="w-full accent-sky-600"
           />
         </div>
-        <div className="p-3 bg-slate-50 border border-slate-200 rounded-lg space-y-1">
-          <div className="flex justify-between font-semibold">
+        <div className="p-3 bg-cyan-50/70 border border-cyan-200 rounded-xl space-y-1">
+          <div className="flex justify-between font-semibold text-slate-800">
             <span>Diện tích khung S</span>
-            <span className="tabular-nums text-sky-700">{areaCm2} cm²</span>
+            <span className="tabular-nums text-cyan-700 font-bold">{areaCm2} cm²</span>
           </div>
           <input
             type="range"
@@ -406,13 +538,13 @@ export function MagneticFluxSim() {
             step={25}
             value={areaCm2}
             onChange={(e) => setAreaCm2(Number(e.target.value))}
-            className="w-full accent-sky-600"
+            className="w-full accent-cyan-600"
           />
         </div>
-        <div className="p-3 bg-slate-50 border border-slate-200 rounded-lg space-y-1">
-          <div className="flex justify-between font-semibold">
+        <div className="p-3 bg-emerald-50/70 border border-emerald-200 rounded-xl space-y-1">
+          <div className="flex justify-between font-semibold text-slate-800">
             <span>Số vòng dây N</span>
-            <span className="tabular-nums text-sky-700">{turnsN} vòng</span>
+            <span className="tabular-nums text-emerald-700 font-bold">{turnsN} vòng</span>
           </div>
           <input
             type="range"
@@ -421,13 +553,13 @@ export function MagneticFluxSim() {
             step={1}
             value={turnsN}
             onChange={(e) => setTurnsN(Number(e.target.value))}
-            className="w-full accent-sky-600"
+            className="w-full accent-emerald-600"
           />
         </div>
-        <div className="p-3 bg-amber-50/70 border border-amber-200 rounded-lg space-y-1">
+        <div className="p-3 bg-amber-50/80 border border-amber-300 rounded-xl space-y-1">
           <div className="flex justify-between font-semibold text-amber-950">
             <span>Góc α = (n, B)</span>
-            <span className="tabular-nums">{angleDeg}°</span>
+            <span className="tabular-nums font-bold">{angleDeg}°</span>
           </div>
           <input
             type="range"
@@ -439,28 +571,28 @@ export function MagneticFluxSim() {
               setAutoRotate(false);
               setAngleDeg(Number(e.target.value));
             }}
-            className="w-full accent-amber-600"
+            className="w-full accent-amber-500"
           />
         </div>
       </div>
 
       <canvas
         ref={canvasRef}
-        className="w-full aspect-[820/280] border border-slate-200 rounded-xl bg-white block"
+        className="w-full aspect-[820/280] border-2 border-sky-200 rounded-2xl bg-sky-50/30 block shadow-inner"
       />
 
       {!hideValues ? (
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs sm:text-sm font-mono tabular-nums">
-          <div className="p-3.5 bg-sky-50 border border-sky-200 rounded-lg">
-            <p className="text-[11px] font-sans text-sky-800">Từ thông qua khung Φ = N·B·S·cosα</p>
+          <div className="p-3.5 bg-sky-50 border border-sky-300 rounded-xl">
+            <p className="text-[11px] font-sans text-sky-900">Từ thông qua khung Φ = N·B·S·cosα</p>
             <p className="font-bold text-sky-950 text-base">{(fluxWb * 1000).toFixed(2)} mWb</p>
           </div>
-          <div className="p-3.5 bg-slate-50 border border-slate-200 rounded-lg">
-            <p className="text-[11px] font-sans text-slate-600">Từ thông cực đại Φ₀ = N·B·S</p>
+          <div className="p-3.5 bg-cyan-50/70 border border-cyan-200 rounded-xl">
+            <p className="text-[11px] font-sans text-cyan-900">Từ thông cực đại Φ₀ = N·B·S</p>
             <p className="font-bold text-slate-900 text-base">{(maxFluxWb * 1000).toFixed(2)} mWb</p>
           </div>
-          <div className="p-3.5 bg-emerald-50 border border-emerald-200 rounded-lg font-sans">
-            <p className="text-[11px] text-emerald-800">Nhận xét dòng điện cảm ứng</p>
+          <div className="p-3.5 bg-emerald-50 border border-emerald-300 rounded-xl font-sans">
+            <p className="text-[11px] text-emerald-900">Nhận xét dòng điện cảm ứng</p>
             <p className="font-semibold text-emerald-950 text-xs sm:text-sm">
               {autoRotate
                 ? 'Φ biến thiên liên tục → Kim điện kế G dao động chứng tỏ có dòng cảm ứng!'
@@ -469,7 +601,7 @@ export function MagneticFluxSim() {
           </div>
         </div>
       ) : (
-        <div className="p-3.5 rounded-lg bg-amber-50 border border-amber-200 text-xs sm:text-sm text-amber-950">
+        <div className="p-3.5 rounded-xl bg-amber-50 border border-amber-300 text-xs sm:text-sm text-amber-950">
           Chế độ sư phạm: Đã ẩn giá trị Φ để học sinh tự áp dụng công thức Φ = N·B·S·cosα (nhớ đổi S sang m²) rồi kiểm tra lại.
         </div>
       )}

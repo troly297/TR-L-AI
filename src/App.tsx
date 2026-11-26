@@ -46,6 +46,7 @@ import { exportLessonPlanToDocx } from './utils/exportWord';
 import { copyTextToClipboard, formatLessonPlanAsText } from './utils/clipboardAndPrint';
 import { useOnlineStatus } from './hooks/useOnlineStatus';
 import type { StandaloneOfflineSimMeta } from './utils/offlineSimExport';
+import { adaptPlanToTeachingMethods } from './utils/lessonPlanHelpers';
 import { fetchJsonSafe } from './utils/safeFetchJson';
 
 export default function App() {
@@ -453,7 +454,7 @@ export default function App() {
   );
 
   return (
-    <div className="min-h-screen flex flex-col bg-slate-50">
+    <div className="min-h-screen flex flex-col bg-gradient-to-b from-sky-50/60 via-transparent to-teal-50/40">
       <TopBar
         activeTab={activeTab}
         onSelectTab={setActiveTab}
@@ -464,12 +465,15 @@ export default function App() {
       />
 
       {/* Unified Quick Lesson Switcher & Action Bar */}
-      <div className="no-print bg-white border-b border-slate-200">
+      <div className="no-print bg-gradient-to-r from-cyan-50/90 via-white/95 to-amber-50/75 border-b border-sky-200/90 shadow-2xs">
         <div className="max-w-[1360px] mx-auto px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
           {/* Quick Curriculum Picker */}
           <div className="flex flex-wrap items-center gap-2.5 min-w-0 flex-1">
-            <label htmlFor="quick-lesson-select" className="text-xs font-semibold text-slate-600 whitespace-nowrap">
-              Chọn nhanh bài CT 2018:
+            <label
+              htmlFor="quick-lesson-select"
+              className="text-xs font-bold text-sky-900 whitespace-nowrap"
+            >
+              Bài học CT 2018:
             </label>
             <select
               id="quick-lesson-select"
@@ -478,7 +482,7 @@ export default function App() {
                 const chosen = CURRICULUM_CATALOG.find((c) => c.id === e.target.value);
                 if (chosen) handleLoadCatalogStarter(chosen);
               }}
-              className="min-w-[240px] max-w-md px-3 py-1.5 text-xs sm:text-sm font-medium bg-slate-50 border border-slate-300 rounded-lg text-slate-900 focus:outline-none focus:ring-2 focus:ring-sky-500"
+              className="min-w-[240px] max-w-md px-3.5 py-2 text-xs sm:text-sm font-semibold bg-white border border-sky-300 rounded-xl text-slate-900 shadow-xs hover:border-sky-400 focus:outline-none focus:ring-2 focus:ring-sky-500 cursor-pointer"
             >
               {!currentCatalogMatch && (
                 <option value="">Đang mở: {currentPlan.input.lessonTitle || currentPlan.title}</option>
@@ -487,7 +491,7 @@ export default function App() {
                 <optgroup key={g} label={`Vật lí lớp ${g}`}>
                   {CURRICULUM_CATALOG.filter((c) => c.grade === g).map((item) => (
                     <option key={item.id} value={item.id}>
-                      Lớp {item.grade} · {item.lessonTitle} ({item.periods} tiết)
+                      Lớp {item.grade} · {item.lessonTitle} ({item.periods} tiết · {item.periods * 45} phút)
                     </option>
                   ))}
                 </optgroup>
@@ -500,48 +504,52 @@ export default function App() {
             <button
               type="button"
               onClick={() => setActiveTab('input')}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-sky-900 bg-sky-50 hover:bg-sky-100 border border-sky-200 rounded-lg transition-colors whitespace-nowrap"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-bold text-indigo-950 bg-indigo-100/80 hover:bg-indigo-200/80 border border-indigo-300 rounded-xl shadow-2xs transition-colors whitespace-nowrap"
             >
-              <Sparkles className="w-3.5 h-3.5" />
-              Tạo tiến trình AI
+              <Sparkles className="w-3.5 h-3.5 text-indigo-700" />
+              Soạn bài AI
             </button>
 
             <button
               type="button"
               onClick={() => setActiveTab('worksheets')}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-emerald-900 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 rounded-lg transition-colors whitespace-nowrap"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-bold text-emerald-950 bg-emerald-100/80 hover:bg-emerald-200/80 border border-emerald-300 rounded-xl shadow-2xs transition-colors whitespace-nowrap"
             >
-              <FileSpreadsheet className="w-3.5 h-3.5" />
-              Tạo phiếu học tập
+              <FileSpreadsheet className="w-3.5 h-3.5 text-emerald-700" />
+              Phiếu học tập
             </button>
 
             <button
               type="button"
               onClick={handleOpenMatchingSimulation}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-slate-800 bg-slate-50 hover:bg-slate-100 border border-slate-200 rounded-lg transition-colors whitespace-nowrap"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-bold text-cyan-950 bg-cyan-100/80 hover:bg-cyan-200/80 border border-cyan-300 rounded-xl shadow-2xs transition-colors whitespace-nowrap"
             >
-              <Atom className="w-3.5 h-3.5 text-sky-700" />
-              Thí nghiệm mô phỏng
+              <Atom className="w-3.5 h-3.5 text-cyan-700" />
+              Mô phỏng
             </button>
 
             <button
               type="button"
               onClick={() => setChatOpen(true)}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-slate-800 bg-slate-50 hover:bg-slate-100 border border-slate-200 rounded-lg transition-colors whitespace-nowrap"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-bold text-white bg-gradient-to-r from-violet-600 to-indigo-600 hover:from-violet-700 hover:to-indigo-700 border border-violet-500 rounded-xl shadow-xs transition-colors whitespace-nowrap"
             >
-              <MessageSquare className="w-3.5 h-3.5 text-sky-700" />
+              <MessageSquare className="w-3.5 h-3.5" />
               Trợ lý AI
             </button>
 
             <button
               type="button"
               onClick={handleSavePlan}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-slate-700 bg-white hover:bg-slate-50 border border-slate-200 rounded-lg transition-colors whitespace-nowrap"
+              className={`inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-bold rounded-xl border shadow-2xs transition-colors whitespace-nowrap ${
+                isSavedCurrent
+                  ? 'bg-emerald-600 text-white border-emerald-600 hover:bg-emerald-700'
+                  : 'bg-amber-100/85 text-amber-950 hover:bg-amber-200/85 border-amber-300'
+              }`}
             >
               {isSavedCurrent ? (
-                <BookmarkCheck className="w-3.5 h-3.5 text-emerald-700" />
+                <BookmarkCheck className="w-3.5 h-3.5" />
               ) : (
-                <Save className="w-3.5 h-3.5" />
+                <Save className="w-3.5 h-3.5 text-amber-700" />
               )}
               {isSavedCurrent ? 'Đã lưu' : 'Lưu bài'}
             </button>
@@ -549,9 +557,9 @@ export default function App() {
             <button
               type="button"
               onClick={() => setActiveTab('saved')}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-slate-700 bg-white hover:bg-slate-50 border border-slate-200 rounded-lg transition-colors whitespace-nowrap tabular-nums"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-bold text-orange-950 bg-orange-100/80 hover:bg-orange-200/80 border border-orange-300 rounded-xl shadow-2xs transition-colors whitespace-nowrap tabular-nums"
             >
-              <FolderArchive className="w-3.5 h-3.5" />
+              <FolderArchive className="w-3.5 h-3.5 text-orange-700" />
               Kho ({savedRecords.length})
             </button>
 
@@ -559,7 +567,7 @@ export default function App() {
               type="button"
               onClick={handleCopyAll}
               title="Sao chép toàn bộ văn bản"
-              className="hidden lg:inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-100 rounded-lg transition-colors whitespace-nowrap"
+              className="hidden lg:inline-flex items-center gap-1 px-2.5 py-2 text-xs font-medium text-sky-800 bg-white hover:bg-sky-100 border border-sky-200 rounded-xl transition-colors whitespace-nowrap"
             >
               {copiedAll ? <Check className="w-3.5 h-3.5 text-emerald-600" /> : <Copy className="w-3.5 h-3.5" />}
             </button>
@@ -568,7 +576,7 @@ export default function App() {
               type="button"
               onClick={handlePrint}
               title="In kế hoạch bài dạy"
-              className="hidden lg:inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-100 rounded-lg transition-colors whitespace-nowrap"
+              className="hidden lg:inline-flex items-center gap-1 px-2.5 py-2 text-xs font-medium text-sky-800 bg-white hover:bg-sky-100 border border-sky-200 rounded-xl transition-colors whitespace-nowrap"
             >
               <Printer className="w-3.5 h-3.5" />
             </button>
@@ -612,7 +620,26 @@ export default function App() {
         {activeTab === 'input' && (
           <LessonInputForm
             input={input}
-            onChange={setInput}
+            onChange={(nextInput) => {
+              setInput(nextInput);
+              const methodsChanged =
+                JSON.stringify(nextInput.teachingMethods) !==
+                  JSON.stringify(currentPlan.input.teachingMethods) ||
+                nextInput.customMethod !== currentPlan.input.customMethod;
+              if (
+                methodsChanged &&
+                nextInput.lessonTitle.trim().toLowerCase() ===
+                  currentPlan.input.lessonTitle.trim().toLowerCase()
+              ) {
+                setCurrentPlan((prev) =>
+                  adaptPlanToTeachingMethods(
+                    prev,
+                    nextInput.teachingMethods,
+                    nextInput.customMethod
+                  )
+                );
+              }
+            }}
             onSubmit={handleGeneratePlan}
             onLoadStarterPlan={handleLoadCatalogStarter}
             isGenerating={isGeneratingPlan}
@@ -686,13 +713,13 @@ export default function App() {
         )}
       </main>
 
-      <footer className="no-print border-t border-slate-200 bg-white mt-auto">
-        <div className="max-w-[1360px] mx-auto px-4 sm:px-6 py-4 flex flex-wrap items-center justify-between gap-3 text-xs text-slate-500">
+      <footer className="no-print border-t border-sky-200/80 bg-white/90 mt-auto">
+        <div className="max-w-[1360px] mx-auto px-4 sm:px-6 py-4 flex flex-wrap items-center justify-between gap-3 text-xs text-slate-600">
           <span>Trợ lý Thiết kế Kế hoạch Bài dạy Vật lí THPT · Chương trình GDPT 2018 &amp; Công văn 5512</span>
           <button
             type="button"
             onClick={handleExportWord}
-            className="inline-flex items-center gap-1.5 font-semibold text-sky-700 hover:underline"
+            className="inline-flex items-center gap-1.5 font-semibold text-sky-700 hover:text-sky-800 hover:underline"
           >
             <Download className="w-3.5 h-3.5" />
             Tải file Word kế hoạch đang mở (.docx)
@@ -703,9 +730,10 @@ export default function App() {
       {toastMessage && (
         <div
           role="status"
-          className="no-print fixed bottom-5 left-5 z-50 max-w-sm bg-slate-900 text-white px-4 py-3 rounded-xl shadow-lg text-xs sm:text-sm"
+          className="no-print fixed bottom-5 left-5 z-50 max-w-sm inline-flex items-center gap-2 bg-emerald-700 text-white px-4 py-3 rounded-xl shadow-xl text-xs sm:text-sm font-medium"
         >
-          {toastMessage}
+          <Check className="w-4 h-4 shrink-0" />
+          <span>{toastMessage}</span>
         </div>
       )}
 

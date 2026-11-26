@@ -191,24 +191,36 @@ export function MomentumCollisionSim({
     ctx.scale(targetW / W, targetH / H);
     ctx.clearRect(0, 0, W, H);
 
-    // Clean bright lab workbench background
-    ctx.fillStyle = '#f8fafc';
+    // Soft bright daylight physics lab backdrop
+    const bgGrad = ctx.createLinearGradient(0, 0, 0, H);
+    bgGrad.addColorStop(0, '#f0f9ff');
+    bgGrad.addColorStop(0.65, '#f8fcff');
+    bgGrad.addColorStop(1, '#eef7ff');
+    ctx.fillStyle = bgGrad;
+    ctx.fillRect(0, 0, W, H);
+
+    // Soft ambient radial glow behind track
+    const glow = ctx.createRadialGradient(420, 170, 30, 420, 170, 380);
+    glow.addColorStop(0, 'rgba(255, 255, 255, 0.9)');
+    glow.addColorStop(1, 'rgba(224, 242, 254, 0)');
+    ctx.fillStyle = glow;
     ctx.fillRect(0, 0, W, H);
 
     // Geometry mappings for 0 .. 1.60 m (160 cm) track
-    const trackLeft = 68;
-    const trackRight = 796;
+    const trackLeft = 92;
+    const trackRight = 804;
     const trackSpanPx = trackRight - trackLeft;
     const toPxX = (meters: number) =>
       trackLeft + ((meters - TRACK_MIN_M) / (TRACK_MAX_M - TRACK_MIN_M)) * trackSpanPx;
     const pxPerMeter = trackSpanPx / (TRACK_MAX_M - TRACK_MIN_M);
 
-    const benchY = 266; // Top of air track beam
+    const benchY = 264; // Top of air track beam
+    const tableY = benchY + 46;
     const gateAX = toPxX(GATE_A_M);
     const gateBX = toPxX(GATE_B_M);
 
     // Subtle millimeter/grid lines in lab stage
-    ctx.strokeStyle = '#e2e8f0';
+    ctx.strokeStyle = 'rgba(14, 165, 233, 0.10)';
     ctx.lineWidth = 0.8;
     for (let cm = 0; cm <= 160; cm += 20) {
       const gx = toPxX(cm / 100);
@@ -217,6 +229,25 @@ export function MomentumCollisionSim({
       ctx.lineTo(gx, benchY);
       ctx.stroke();
     }
+
+    // Warm maple-oak lab workbench surface
+    const tableGrad = ctx.createLinearGradient(0, tableY, 0, H);
+    tableGrad.addColorStop(0, '#fde68a');
+    tableGrad.addColorStop(0.18, '#f5d08a');
+    tableGrad.addColorStop(1, '#e7b974');
+    ctx.fillStyle = tableGrad;
+    ctx.beginPath();
+    ctx.roundRect(10, tableY, W - 20, H - tableY - 6, [6, 6, 10, 10]);
+    ctx.fill();
+    ctx.strokeStyle = '#d97706';
+    ctx.lineWidth = 1;
+    ctx.stroke();
+
+    // Soft cast shadow under air-track assembly
+    ctx.fillStyle = 'rgba(148, 86, 20, 0.16)';
+    ctx.beginPath();
+    ctx.ellipse(448, tableY + 5, 340, 5, 0, 0, Math.PI * 2);
+    ctx.fill();
 
     // ---------------------------------------------------------
     // 1. TOP DIGITAL PHOTOGATE TIMERS (Đồng hồ đo hiện số)
@@ -231,49 +262,64 @@ export function MomentumCollisionSim({
     ) => {
       const boxY = 12;
       const boxW = 248;
-      const boxH = 54;
+      const boxH = 56;
 
-      // Coaxial sensor cable from timer down to photogate head
-      ctx.strokeStyle = '#475569';
-      ctx.lineWidth = 2;
+      // Smooth flexible sensor cable from timer down to photogate head
+      ctx.save();
+      ctx.strokeStyle = '#64748b';
+      ctx.lineWidth = 2.4;
+      ctx.lineCap = 'round';
       ctx.beginPath();
       ctx.moveTo(boxX + boxW / 2, boxY + boxH);
       ctx.bezierCurveTo(
         boxX + boxW / 2,
-        boxY + boxH + 14,
+        boxY + boxH + 16,
         gateX,
         boxY + boxH + 8,
         gateX,
-        118
+        120
       );
       ctx.stroke();
+      ctx.restore();
 
-      // Brushed metal instrument housing
-      ctx.fillStyle = '#0f172a';
-      ctx.strokeStyle = isBlocked ? '#10b981' : '#334155';
-      ctx.lineWidth = isBlocked ? 2 : 1.5;
+      // Sleek light-pearl & brushed-teal instrument casing (modern lab timer)
+      ctx.save();
+      ctx.shadowColor = 'rgba(14, 165, 233, 0.18)';
+      ctx.shadowBlur = 10;
+      ctx.shadowOffsetY = 3;
+      const caseGrad = ctx.createLinearGradient(boxX, boxY, boxX, boxY + boxH);
+      caseGrad.addColorStop(0, '#ffffff');
+      caseGrad.addColorStop(1, '#e0f2fe');
+      ctx.fillStyle = caseGrad;
+      ctx.strokeStyle = isBlocked ? '#10b981' : '#7dd3fc';
+      ctx.lineWidth = isBlocked ? 2 : 1.4;
       ctx.beginPath();
-      ctx.roundRect(boxX, boxY, boxW, boxH, 7);
+      ctx.roundRect(boxX, boxY, boxW, boxH, 10);
       ctx.fill();
+      ctx.shadowColor = 'transparent';
       ctx.stroke();
+      ctx.restore();
 
-      // Label + live status LED
-      ctx.fillStyle = '#cbd5e1';
+      // Label + glowing status LED
+      ctx.fillStyle = '#0c4a6e';
       ctx.font = '700 9.5px "Plus Jakarta Sans", sans-serif';
       ctx.textAlign = 'left';
       ctx.fillText(title, boxX + 12, boxY + 18);
 
-      ctx.fillStyle = isBlocked ? '#22c55e' : dtVal !== null ? accentHex : '#64748b';
+      ctx.fillStyle = isBlocked ? '#10b981' : dtVal !== null ? accentHex : '#94a3b8';
       ctx.beginPath();
-      ctx.arc(boxX + boxW - 16, boxY + 15, 4, 0, Math.PI * 2);
+      ctx.arc(boxX + boxW - 16, boxY + 15, 4.2, 0, Math.PI * 2);
       ctx.fill();
 
-      // LCD readout window
-      ctx.fillStyle = '#020617';
-      ctx.strokeStyle = '#1e293b';
+      // Backlit crisp dark-blue LCD readout window
+      const lcdGrad = ctx.createLinearGradient(boxX, boxY + 23, boxX, boxY + 48);
+      lcdGrad.addColorStop(0, '#0c4a6e');
+      lcdGrad.addColorStop(1, '#082f49');
+      ctx.fillStyle = lcdGrad;
+      ctx.strokeStyle = '#38bdf8';
       ctx.lineWidth = 1;
       ctx.beginPath();
-      ctx.roundRect(boxX + 10, boxY + 24, boxW - 20, 22, 4);
+      ctx.roundRect(boxX + 10, boxY + 23, boxW - 20, 24, 6);
       ctx.fill();
       ctx.stroke();
 
@@ -285,7 +331,7 @@ export function MomentumCollisionSim({
 
       if (dtVal !== null && dtVal > 0) {
         const calcV = FLAG_WIDTH_M / dtVal;
-        ctx.fillStyle = '#94a3b8';
+        ctx.fillStyle = '#e0f2fe';
         ctx.font = '600 10.5px "IBM Plex Mono", monospace';
         ctx.textAlign = 'right';
         ctx.fillText(`v=${calcV.toFixed(2)} m/s`, boxX + boxW - 18, boxY + 39);
@@ -294,83 +340,141 @@ export function MomentumCollisionSim({
 
     const s = stateRef.current;
     drawDigitalTimer(
-      68,
+      92,
       'ĐỒNG HỒ ĐO HIỆN SỐ · CỔNG A',
       s.gateADt,
-      '#38bdf8',
+      '#7dd3fc',
       gateAX,
       gateAActive
     );
     drawDigitalTimer(
-      490,
+      512,
       'ĐỒNG HỒ ĐO HIỆN SỐ · CỔNG B',
       s.gateBDt,
-      '#fbbf24',
+      '#fde047',
       gateBX,
       gateBActive
     );
 
     // ---------------------------------------------------------
-    // 2. AIR TRACK BENCH, AIR HOSE & LEVELING TRIPOD FEET
+    // 2. AIR BLOWER PUMP, CORRUGATED HOSE, RAIL & LEVELING FEET
     // ---------------------------------------------------------
-    // Lab table base line
-    ctx.fillStyle = '#cbd5e1';
-    ctx.fillRect(16, benchY + 48, W - 32, 6);
-
-    // Heavy cast-iron tripod feet with knurled brass leveling screws
-    [135, 725].forEach((fx) => {
-      ctx.fillStyle = '#1e293b';
-      ctx.fillRect(fx - 12, benchY + 22, 24, 18);
+    // Realistic Air Blower Unit on the far left of the bench
+    const pumpX = 14;
+    const pumpY = tableY - 46;
+    const pumpW = 48;
+    const pumpH = 44;
+    const pumpGrad = ctx.createLinearGradient(pumpX, pumpY, pumpX, pumpY + pumpH);
+    pumpGrad.addColorStop(0, '#38bdf8');
+    pumpGrad.addColorStop(1, '#0284c7');
+    ctx.fillStyle = pumpGrad;
+    ctx.strokeStyle = '#0369a1';
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.roundRect(pumpX, pumpY, pumpW, pumpH, 8);
+    ctx.fill();
+    ctx.stroke();
+    // Blower grill & power LED
+    ctx.fillStyle = '#e0f2fe';
+    for (let gy = pumpY + 11; gy <= pumpY + 25; gy += 5) {
       ctx.beginPath();
-      ctx.moveTo(fx - 26, benchY + 48);
-      ctx.lineTo(fx - 12, benchY + 36);
-      ctx.lineTo(fx + 12, benchY + 36);
-      ctx.lineTo(fx + 26, benchY + 48);
+      ctx.roundRect(pumpX + 8, gy, 20, 2.5, 1);
+      ctx.fill();
+    }
+    ctx.fillStyle = '#4ade80';
+    ctx.beginPath();
+    ctx.arc(pumpX + 38, pumpY + 12, 3.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#ffffff';
+    ctx.font = '700 8px "Plus Jakarta Sans", sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('BƠM KHÍ', pumpX + pumpW / 2, pumpY + 37);
+
+    // Translucent flexible air-supply hose from blower to air-track intake
+    ctx.save();
+    ctx.strokeStyle = '#0ea5e9';
+    ctx.lineWidth = 8;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(pumpX + pumpW - 2, pumpY + 18);
+    ctx.bezierCurveTo(pumpX + pumpW + 14, pumpY + 18, trackLeft - 24, benchY + 12, trackLeft - 6, benchY + 12);
+    ctx.stroke();
+    ctx.strokeStyle = 'rgba(224, 242, 254, 0.7)';
+    ctx.lineWidth = 3;
+    ctx.stroke();
+    ctx.restore();
+
+    // Brass intake nozzle collar
+    ctx.fillStyle = '#f59e0b';
+    ctx.strokeStyle = '#b45309';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.roundRect(trackLeft - 10, benchY + 4, 12, 16, 3);
+    ctx.fill();
+    ctx.stroke();
+
+    // Heavy cast-metal tripod leveling feet with brass thumbscrews
+    [175, 735].forEach((fx) => {
+      ctx.fillStyle = '#475569';
+      ctx.beginPath();
+      ctx.roundRect(fx - 11, benchY + 23, 22, 14, 3);
+      ctx.fill();
+      const footGrad = ctx.createLinearGradient(fx, benchY + 34, fx, tableY);
+      footGrad.addColorStop(0, '#334155');
+      footGrad.addColorStop(1, '#1e293b');
+      ctx.fillStyle = footGrad;
+      ctx.beginPath();
+      ctx.moveTo(fx - 26, tableY);
+      ctx.quadraticCurveTo(fx - 14, benchY + 33, fx - 10, benchY + 33);
+      ctx.lineTo(fx + 10, benchY + 33);
+      ctx.quadraticCurveTo(fx + 14, benchY + 33, fx + 26, tableY);
       ctx.closePath();
       ctx.fill();
-      // Knurled brass screw
-      ctx.fillStyle = '#d97706';
-      ctx.fillRect(fx - 18, benchY + 42, 7, 6);
-      ctx.fillRect(fx + 11, benchY + 42, 7, 6);
+      // Knurled brass leveling screws
+      ctx.fillStyle = '#fbbf24';
+      ctx.strokeStyle = '#b45309';
+      ctx.lineWidth = 0.8;
+      ctx.beginPath();
+      ctx.roundRect(fx - 20, tableY - 6, 8, 6, 2);
+      ctx.roundRect(fx + 12, tableY - 6, 8, 6, 2);
+      ctx.fill();
+      ctx.stroke();
     });
 
-    // Left compressed-air supply nozzle & flexible hose
-    ctx.strokeStyle = '#0284c7';
-    ctx.lineWidth = 7;
-    ctx.beginPath();
-    ctx.moveTo(14, benchY + 38);
-    ctx.quadraticCurveTo(32, benchY + 38, 44, benchY + 12);
-    ctx.lineTo(trackLeft, benchY + 12);
-    ctx.stroke();
-    ctx.fillStyle = '#475569';
-    ctx.fillRect(trackLeft - 10, benchY + 2, 10, 20);
-    ctx.fillStyle = '#0369a1';
-    ctx.font = '600 9.5px "Plus Jakarta Sans", sans-serif';
-    ctx.textAlign = 'left';
-    ctx.fillText('Khí nén', 12, benchY + 25);
-
-    // Anodized Aluminum Air-Track Rail (top gliding ridge + metric ruler face)
+    // Anodized Aluminum Air-Track Rail (3D silver top + cyan-slate ruler face)
     const railGrad = ctx.createLinearGradient(0, benchY, 0, benchY + 24);
-    railGrad.addColorStop(0, '#e2e8f0');
-    railGrad.addColorStop(0.25, '#94a3b8');
-    railGrad.addColorStop(0.3, '#1e293b');
-    railGrad.addColorStop(1, '#334155');
+    railGrad.addColorStop(0, '#f8fafc');
+    railGrad.addColorStop(0.22, '#cbd5e1');
+    railGrad.addColorStop(0.32, '#1e40af');
+    railGrad.addColorStop(1, '#1e293b');
     ctx.fillStyle = railGrad;
-    ctx.fillRect(trackLeft, benchY, trackSpanPx, 24);
+    ctx.beginPath();
+    ctx.roundRect(trackLeft, benchY, trackSpanPx, 24, 4);
+    ctx.fill();
     ctx.strokeStyle = '#0f172a';
-    ctx.lineWidth = 1.2;
-    ctx.strokeRect(trackLeft, benchY, trackSpanPx, 24);
+    ctx.lineWidth = 1.1;
+    ctx.stroke();
+
+    // End-stop rubber shock absorbers
+    [trackLeft, trackRight - 6].forEach((bx) => {
+      ctx.fillStyle = '#f97316';
+      ctx.beginPath();
+      ctx.roundRect(bx, benchY - 10, 6, 34, 2);
+      ctx.fill();
+    });
 
     // Air-cushion orifices along top rail
     ctx.fillStyle = '#38bdf8';
     for (let cm = 4; cm < 160; cm += 5) {
-      ctx.fillRect(toPxX(cm / 100), benchY + 2, 2.5, 2);
+      ctx.beginPath();
+      ctx.arc(toPxX(cm / 100), benchY + 3, 1.3, 0, Math.PI * 2);
+      ctx.fill();
     }
 
     // Precision cm ruler ticks (0 .. 160 cm)
-    ctx.strokeStyle = '#cbd5e1';
+    ctx.strokeStyle = '#e0f2fe';
     ctx.fillStyle = '#f8fafc';
-    ctx.font = '600 9.5px "IBM Plex Mono", monospace';
+    ctx.font = '600 9px "IBM Plex Mono", monospace';
     ctx.textAlign = 'center';
     for (let cm = 0; cm <= 160; cm += 5) {
       const rx = toPxX(cm / 100);
@@ -378,14 +482,14 @@ export function MomentumCollisionSim({
       ctx.lineWidth = isMajor ? 1.3 : 0.7;
       ctx.beginPath();
       ctx.moveTo(rx, benchY + 8);
-      ctx.lineTo(rx, benchY + (isMajor ? 16 : 12));
+      ctx.lineTo(rx, benchY + (isMajor ? 15 : 11.5));
       ctx.stroke();
       if (isMajor) {
-        ctx.fillText(`${cm}`, rx, benchY + 23);
+        ctx.fillText(`${cm}`, rx, benchY + 22);
       }
     }
-    ctx.fillStyle = '#475569';
-    ctx.font = '600 9.5px "IBM Plex Mono", monospace';
+    ctx.fillStyle = '#78350f';
+    ctx.font = '700 9.5px "IBM Plex Mono", monospace';
     ctx.textAlign = 'right';
     ctx.fillText('cm', trackRight, benchY + 35);
 
@@ -393,45 +497,62 @@ export function MomentumCollisionSim({
     // 3. TWO OPTICAL PHOTOGATES (Cổng quang điện A & B)
     // ---------------------------------------------------------
     const drawPhotogatePost = (gx: number, label: string, active: boolean) => {
-      // Mounting clamp on track bottom
-      ctx.fillStyle = '#1e293b';
-      ctx.fillRect(gx - 8, benchY + 22, 16, 10);
-
-      // Vertical optical support post behind rail
-      ctx.fillStyle = '#475569';
-      ctx.fillRect(gx - 3, 122, 6, benchY - 122);
-
-      // U-shaped optical fork head aligned at flag height
-      const headY = 176;
-      ctx.fillStyle = '#0369a1';
-      ctx.strokeStyle = '#0c4a6e';
-      ctx.lineWidth = 1.4;
+      // Sliding clamp on rail bottom
+      ctx.fillStyle = '#0284c7';
       ctx.beginPath();
-      ctx.roundRect(gx - 15, headY - 38, 30, 22, 4);
+      ctx.roundRect(gx - 9, benchY + 21, 18, 10, 3);
+      ctx.fill();
+
+      // Chrome vertical support rod behind rail
+      const rodGrad = ctx.createLinearGradient(gx - 3, 0, gx + 3, 0);
+      rodGrad.addColorStop(0, '#94a3b8');
+      rodGrad.addColorStop(0.5, '#f1f5f9');
+      rodGrad.addColorStop(1, '#64748b');
+      ctx.fillStyle = rodGrad;
+      ctx.fillRect(gx - 3, 120, 6, benchY - 120);
+
+      // Sleek U-shaped optical fork head aligned at flag height
+      const headY = 176;
+      const headGrad = ctx.createLinearGradient(gx - 15, headY - 38, gx + 15, headY - 16);
+      headGrad.addColorStop(0, '#0ea5e9');
+      headGrad.addColorStop(1, '#0369a1');
+      ctx.fillStyle = headGrad;
+      ctx.strokeStyle = '#0c4a6e';
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.roundRect(gx - 16, headY - 38, 32, 22, 6);
       ctx.fill();
       ctx.stroke();
 
-      // IR Laser beam across fork gap (down to cart flag)
-      ctx.setLineDash([3, 2]);
-      ctx.strokeStyle = active ? '#22c55e' : '#ef4444';
-      ctx.lineWidth = active ? 2 : 1.3;
+      // Soft glowing IR Laser beam across fork gap
+      ctx.save();
+      ctx.strokeStyle = active ? 'rgba(16, 185, 129, 0.45)' : 'rgba(239, 68, 68, 0.35)';
+      ctx.lineWidth = 5;
       ctx.beginPath();
       ctx.moveTo(gx, headY - 16);
       ctx.lineTo(gx, headY + 26);
       ctx.stroke();
-      ctx.setLineDash([]);
+
+      ctx.setLineDash([3, 2]);
+      ctx.strokeStyle = active ? '#10b981' : '#ef4444';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.moveTo(gx, headY - 16);
+      ctx.lineTo(gx, headY + 26);
+      ctx.stroke();
+      ctx.restore();
 
       // Indicator LED on fork head
-      ctx.fillStyle = active ? '#4ade80' : '#fca5a5';
+      ctx.fillStyle = active ? '#4ade80' : '#fda4af';
       ctx.beginPath();
       ctx.arc(gx, headY - 27, 4, 0, Math.PI * 2);
       ctx.fill();
 
-      // Clean non-overlapping label above fork head
-      ctx.fillStyle = '#0f172a';
+      // Clean pill-free label above fork head
+      ctx.fillStyle = '#0c4a6e';
       ctx.font = '700 10.5px "Plus Jakarta Sans", sans-serif';
       ctx.textAlign = 'center';
-      ctx.fillText(label, gx, 114);
+      ctx.fillText(label, gx, 112);
     };
 
     drawPhotogatePost(gateAX, `CỔNG A (${GATE_A_M.toFixed(2)} m)`, gateAActive);
@@ -443,98 +564,131 @@ export function MomentumCollisionSim({
     const drawLabCart = (
       centerM: number,
       massKg: number,
+      lightHex: string,
       primaryHex: string,
       darkHex: string,
       label: string
     ) => {
       const cx = toPxX(centerM);
-      const cartW = Math.max(54, Math.min(84, 50 + massKg * 26));
+      const cartW = Math.max(56, Math.min(86, 52 + massKg * 26));
       const cartH = 26;
       const left = cx - cartW / 2;
       const top = benchY - cartH - 3;
 
-      // Air cushion thin gap highlight
-      ctx.fillStyle = 'rgba(56, 189, 248, 0.35)';
-      ctx.fillRect(left + 4, benchY - 3, cartW - 8, 3);
+      // Soft luminous air-cushion glow under glider
+      const airGrad = ctx.createLinearGradient(0, benchY - 4, 0, benchY + 1);
+      airGrad.addColorStop(0, 'rgba(56, 189, 248, 0.55)');
+      airGrad.addColorStop(1, 'rgba(186, 230, 253, 0)');
+      ctx.fillStyle = airGrad;
+      ctx.fillRect(left + 4, benchY - 4, cartW - 8, 5);
 
-      // Slotted brass mass discs seated on central pin
+      // Slotted brass mass discs seated on chrome central pin
       const discCount = Math.max(1, Math.min(5, Math.round(massKg * 5)));
       const pinTop = top - discCount * 4.5 - 6;
-      ctx.fillStyle = '#64748b';
-      ctx.fillRect(cx - 2, pinTop, 4, top - pinTop);
+      ctx.fillStyle = '#94a3b8';
+      ctx.beginPath();
+      ctx.roundRect(cx - 2, pinTop, 4, top - pinTop, 2);
+      ctx.fill();
       for (let d = 0; d < discCount; d++) {
-        ctx.fillStyle = d % 2 === 0 ? '#f59e0b' : '#d97706';
-        ctx.fillRect(cx - 12, top - 4.5 * (d + 1), 24, 3.8);
+        const discGrad = ctx.createLinearGradient(cx - 13, 0, cx + 13, 0);
+        discGrad.addColorStop(0, '#d97706');
+        discGrad.addColorStop(0.5, '#fde047');
+        discGrad.addColorStop(1, '#b45309');
+        ctx.fillStyle = discGrad;
+        ctx.beginPath();
+        ctx.roundRect(cx - 13, top - 4.6 * (d + 1), 26, 4, 1.5);
+        ctx.fill();
       }
 
-      // Light-blocking U-flag (Tấm chắn sáng d = 0.05 m) mounted cleanly beside weights
+      // Light-blocking U-flag (Tấm chắn sáng d = 0.05 m)
       const flagW = Math.max(18, FLAG_WIDTH_M * pxPerMeter);
       const flagH = 24;
       const flagX = cx - flagW / 2;
       const flagTop = top - 58;
-      // Brass support stem for flag
+      // Chrome stem for flag
       ctx.strokeStyle = '#64748b';
-      ctx.lineWidth = 2;
+      ctx.lineWidth = 2.2;
+      ctx.lineCap = 'round';
       ctx.beginPath();
       ctx.moveTo(cx + 15, top);
       ctx.lineTo(cx + 15, flagTop + flagH);
       ctx.lineTo(cx, flagTop + flagH);
       ctx.stroke();
 
-      // Matte black anodized U-interrupter flag
-      ctx.fillStyle = '#0f172a';
-      ctx.strokeStyle = '#334155';
-      ctx.lineWidth = 1.4;
-      ctx.fillRect(flagX, flagTop, flagW, flagH);
-      ctx.strokeRect(flagX, flagTop, flagW, flagH);
-
-      ctx.fillStyle = '#38bdf8';
-      ctx.font = '600 9.5px "IBM Plex Mono", monospace';
-      ctx.textAlign = 'center';
-      ctx.fillText(`d=${FLAG_WIDTH_M.toFixed(2)}m`, cx, flagTop - 4);
-
-      // Brushed metal glider saddle
-      const bodyGrad = ctx.createLinearGradient(left, top, left, top + cartH);
-      bodyGrad.addColorStop(0, primaryHex);
-      bodyGrad.addColorStop(1, darkHex);
-      ctx.fillStyle = bodyGrad;
-      ctx.strokeStyle = '#0f172a';
-      ctx.lineWidth = 1.4;
+      // Smooth rounded anodized flag
+      const flagGrad = ctx.createLinearGradient(flagX, flagTop, flagX, flagTop + flagH);
+      flagGrad.addColorStop(0, '#334155');
+      flagGrad.addColorStop(1, '#0f172a');
+      ctx.fillStyle = flagGrad;
+      ctx.strokeStyle = '#475569';
+      ctx.lineWidth = 1.2;
       ctx.beginPath();
-      ctx.roundRect(left, top, cartW, cartH, 5);
+      ctx.roundRect(flagX, flagTop, flagW, flagH, 4);
       ctx.fill();
       ctx.stroke();
 
+      ctx.fillStyle = '#0369a1';
+      ctx.font = '700 9.5px "IBM Plex Mono", monospace';
+      ctx.textAlign = 'center';
+      ctx.fillText(`d=${FLAG_WIDTH_M.toFixed(2)}m`, cx, flagTop - 5);
+
+      // Glossy metallic glider saddle with specular highlight
+      ctx.save();
+      ctx.shadowColor = 'rgba(15, 23, 42, 0.16)';
+      ctx.shadowBlur = 6;
+      ctx.shadowOffsetY = 2;
+      const bodyGrad = ctx.createLinearGradient(left, top, left, top + cartH);
+      bodyGrad.addColorStop(0, lightHex);
+      bodyGrad.addColorStop(0.45, primaryHex);
+      bodyGrad.addColorStop(1, darkHex);
+      ctx.fillStyle = bodyGrad;
+      ctx.strokeStyle = darkHex;
+      ctx.lineWidth = 1.3;
+      ctx.beginPath();
+      ctx.roundRect(left, top, cartW, cartH, 8);
+      ctx.fill();
+      ctx.shadowColor = 'transparent';
+      ctx.stroke();
+
+      // Top glossy specular strip
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.28)';
+      ctx.beginPath();
+      ctx.roundRect(left + 4, top + 2, cartW - 8, 5, 3);
+      ctx.fill();
+      ctx.restore();
+
       ctx.fillStyle = '#ffffff';
       ctx.font = '700 11px "Plus Jakarta Sans", sans-serif';
-      ctx.fillText(`${label} (${massKg.toFixed(1)}kg)`, cx, top + 16);
+      ctx.textAlign = 'center';
+      ctx.fillText(`${label} (${massKg.toFixed(1)}kg)`, cx, top + 17);
 
       return { left, right: left + cartW, top, cx, flagTop: flagTop - 16 };
     };
 
-    const c1 = drawLabCart(s.x1, m1, '#0284c7', '#0369a1', 'Xe 1');
-    const c2 = drawLabCart(s.x2, m2, '#f97316', '#c2410c', 'Xe 2');
+    const c1 = drawLabCart(s.x1, m1, '#38bdf8', '#0284c7', '#0369a1', 'Xe 1');
+    const c2 = drawLabCart(s.x2, m2, '#fb923c', '#f97316', '#c2410c', 'Xe 2');
 
-    // Steel leaf-spring bumper (e > 0.3) vs magnetic/Velcro coupling plug (e <= 0.3)
+    // Steel leaf-spring bumper (e > 0.3) vs magnetic coupling plug (e <= 0.3)
     const bumperY = benchY - 16;
     if (restitution > 0.3) {
-      ctx.strokeStyle = '#d97706';
-      ctx.lineWidth = 2;
+      ctx.strokeStyle = '#f59e0b';
+      ctx.lineWidth = 2.4;
+      ctx.lineCap = 'round';
       ctx.beginPath();
       ctx.moveTo(c1.right, bumperY - 5);
-      ctx.lineTo(c1.right + 6, bumperY);
-      ctx.lineTo(c1.right, bumperY + 5);
+      ctx.quadraticCurveTo(c1.right + 7, bumperY, c1.right, bumperY + 5);
       ctx.stroke();
 
       ctx.beginPath();
       ctx.moveTo(c2.left, bumperY - 5);
-      ctx.lineTo(c2.left - 6, bumperY);
-      ctx.lineTo(c2.left, bumperY + 5);
+      ctx.quadraticCurveTo(c2.left - 7, bumperY, c2.left, bumperY + 5);
       ctx.stroke();
     } else {
-      ctx.fillStyle = '#0f172a';
-      ctx.fillRect(c1.right - 1, bumperY - 6, 5, 12);
-      ctx.fillRect(c2.left - 4, bumperY - 6, 5, 12);
+      ctx.fillStyle = '#334155';
+      ctx.beginPath();
+      ctx.roundRect(c1.right - 1, bumperY - 6, 5, 12, 2);
+      ctx.roundRect(c2.left - 4, bumperY - 6, 5, 12, 2);
+      ctx.fill();
     }
 
     // ---------------------------------------------------------
@@ -546,7 +700,7 @@ export function MomentumCollisionSim({
         c1.cx,
         c1.flagTop - 4,
         s.v1 * 55,
-        '#0369a1',
+        '#0284c7',
         `v₁=${s.v1.toFixed(2)} m/s`
       );
       drawVectorArrow(
@@ -554,7 +708,7 @@ export function MomentumCollisionSim({
         c2.cx,
         c2.flagTop - 4,
         s.v2 * 55,
-        '#c2410c',
+        '#ea580c',
         `v₂=${s.v2.toFixed(2)} m/s`
       );
     }
@@ -580,14 +734,14 @@ export function MomentumCollisionSim({
       );
     }
 
-    // Status pill bottom-left
-    ctx.fillStyle = s.collided ? '#047857' : '#334155';
-    ctx.font = '700 11px "Plus Jakarta Sans", sans-serif';
+    // Status label on track bench
+    ctx.fillStyle = s.collided ? '#065f46' : '#0c4a6e';
+    ctx.font = '700 10.5px "Plus Jakarta Sans", sans-serif';
     ctx.textAlign = 'left';
     ctx.fillText(
       s.collided ? 'Trạng thái: Đã xảy ra va chạm' : 'Trạng thái: Đang chuyển động trước va chạm',
       trackLeft,
-      benchY + 42
+      benchY + 38
     );
 
     ctx.restore();
@@ -728,15 +882,15 @@ export function MomentumCollisionSim({
     <div className="space-y-6">
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
         <div className="xl:col-span-8 space-y-4">
-          <div className="bg-white border border-sky-200 rounded-xl overflow-hidden">
-            <div className="px-5 py-3.5 bg-sky-50/70 border-b border-sky-100 flex flex-wrap items-center justify-between gap-3">
+          <div className="bg-white border border-sky-300 rounded-2xl shadow-xs overflow-hidden">
+            <div className="px-5 py-3.5 bg-gradient-to-r from-sky-100/85 via-cyan-50/70 to-teal-50/70 border-b border-sky-200 flex flex-wrap items-center justify-between gap-3">
               <div>
-                <h2 className="text-base sm:text-lg font-bold text-slate-900">
+                <h2 className="text-base sm:text-lg font-bold text-sky-950">
                   Bộ thí nghiệm Đệm không khí &amp; Cổng quang điện: Bảo toàn động lượng
                 </h2>
-                <p className="text-xs text-slate-600">
+                <p className="text-xs text-slate-700">
                   Băng đệm dài 160 cm · Tấm chắn sáng d = 0,05 m · Thời gian mô phỏng:{' '}
-                  <span className="font-mono tabular-nums font-semibold">{simTime.toFixed(2)} s</span>
+                  <span className="font-mono tabular-nums font-semibold text-sky-800">{simTime.toFixed(2)} s</span>
                 </p>
               </div>
 
@@ -755,7 +909,7 @@ export function MomentumCollisionSim({
                         setIsRunning(true);
                       }
                     }}
-                    className="inline-flex items-center gap-1.5 px-4 py-2 text-xs sm:text-sm font-semibold text-white bg-sky-600 hover:bg-sky-700 rounded-lg transition-colors"
+                    className="inline-flex items-center gap-1.5 px-4 py-2 text-xs sm:text-sm font-bold text-white bg-gradient-to-r from-sky-500 via-blue-600 to-teal-500 hover:from-sky-600 hover:via-blue-700 hover:to-teal-600 rounded-xl shadow-xs transition-all"
                   >
                     <Play className="w-4 h-4" />
                     {simTime > 0 && !hasCollided ? 'Tiếp tục' : 'Chạy thí nghiệm'}

@@ -1,10 +1,11 @@
 import type { LessonPlan, Worksheet } from '../types/lessonPlan';
+import { formatMathTextToPlain } from './mathFormatting';
 
 export function formatLessonPlanAsText(plan: LessonPlan): string {
   const lines: string[] = [];
   lines.push(`KẾ HOẠCH BÀI DẠY: ${plan.title}`);
   lines.push(
-    `Môn: ${plan.input.subject} · Khối lớp: ${plan.input.grade} · Bộ sách: ${plan.input.textbook} · Thời lượng: ${plan.input.periods} tiết`
+    `Môn: ${plan.input.subject} · Khối lớp: ${plan.input.grade} · Bộ sách: ${plan.input.textbook} · Thời lượng: ${plan.input.periods} tiết (${(plan.input.periods || 2) * 45} phút · 45 phút/tiết)`
   );
   lines.push('');
   lines.push('1. MỤC TIÊU BÀI HỌC');
@@ -32,9 +33,9 @@ export function formatLessonPlanAsText(plan: LessonPlan): string {
   lines.push('3. TIẾN TRÌNH TỔ CHỨC DẠY HỌC');
   plan.activities.forEach((act) => {
     lines.push(`\n${act.title} (${act.durationMinutes} phút)`);
-    lines.push(`a) Mục tiêu: ${act.objective}`);
-    lines.push(`b) Nội dung: ${act.content}`);
-    lines.push(`c) Sản phẩm học tập: ${act.learningProduct}`);
+    lines.push(`a) Mục tiêu:\n${act.objective}`);
+    lines.push(`b) Nội dung:\n${act.content}`);
+    lines.push(`c) Sản phẩm học tập:\n${act.learningProduct}`);
     lines.push('d) Tổ chức thực hiện:');
     act.steps.forEach((step) => {
       lines.push(`  * ${step.stepName} [${step.pedagogicalStage}]`);
@@ -51,7 +52,7 @@ export function formatLessonPlanAsText(plan: LessonPlan): string {
     });
   }
 
-  return lines.join('\n');
+  return formatMathTextToPlain(lines.join('\n'));
 }
 
 export function formatWorksheetAsText(ws: Worksheet): string {
@@ -60,12 +61,15 @@ export function formatWorksheetAsText(ws: Worksheet): string {
   if (ws.lessonTitle) lines.push(`Bài học: ${ws.lessonTitle}`);
   lines.push(`Mục tiêu: ${ws.objective}`);
   lines.push(`Hướng dẫn: ${ws.instructions}`);
-  ws.tasks.forEach((t, i) => lines.push(`Nhiệm vụ ${i + 1}: ${t}`));
+  ws.tasks.forEach((t, i) => {
+    const hasPrefix = /^(Câu\s+\d+|Đề bài|[a-d][.)]|Nhiệm vụ\s+\d+)/i.test(t.trim());
+    lines.push(hasPrefix ? t : `Nhiệm vụ ${i + 1}: ${t}`);
+  });
   if (ws.dataTable) {
     lines.push(`Bảng số liệu: ${ws.dataTable.title} [${ws.dataTable.headers.join(' | ')}]`);
   }
   lines.push(`Sản phẩm yêu cầu: ${ws.expectedProduct}`);
-  return lines.join('\n');
+  return formatMathTextToPlain(lines.join('\n'));
 }
 
 export function formatAssessmentAsText(
@@ -111,7 +115,7 @@ export function formatAssessmentAsText(
       });
     });
   }
-  return lines.join('\n');
+  return formatMathTextToPlain(lines.join('\n'));
 }
 
 export async function copyTextToClipboard(text: string): Promise<boolean> {

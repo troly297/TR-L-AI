@@ -30,8 +30,8 @@ export function TheoreticalInquiryPathView({
     <div className="space-y-6">
       {/* Tình huống có vấn đề */}
       {problematicSituation && (
-        <section className="bg-white border border-amber-200 rounded-xl overflow-hidden">
-          <div className="px-6 py-4 bg-amber-50/70 border-b border-amber-200 flex items-center gap-2">
+        <section className="bg-white border border-amber-300 rounded-2xl shadow-xs overflow-hidden">
+          <div className="px-6 py-4 bg-gradient-to-r from-amber-100/90 via-orange-50 to-yellow-50 border-b border-amber-200 flex items-center gap-2">
             <Sparkles className="w-4 h-4 text-amber-700" />
             <h3 className="text-base font-bold text-amber-950">
               Tình huống có vấn đề mở đầu: {problematicSituation.title}
@@ -74,9 +74,9 @@ export function TheoreticalInquiryPathView({
 
       {/* Sơ đồ Con đường Lí thuyết - Thực nghiệm */}
       {path && (
-        <section className="bg-white border border-sky-200 rounded-xl overflow-hidden">
-          <div className="px-6 py-4 bg-sky-900 text-white space-y-1">
-            <div className="flex items-center gap-2 text-xs font-semibold text-sky-200">
+        <section className="bg-white border border-sky-300 rounded-2xl shadow-xs overflow-hidden">
+          <div className="px-6 py-4 bg-gradient-to-r from-sky-500 via-blue-600 to-teal-500 text-white space-y-1">
+            <div className="flex items-center gap-2 text-xs font-semibold text-sky-50">
               <BrainCircuit className="w-4 h-4" />
               <span>LÍ LUẬN DẠY HỌC VẬT LÍ · MÔ HÌNH SUY LUẬN LÍ THUYẾT KẾT HỢP THỰC NGHIỆM</span>
             </div>
@@ -167,7 +167,12 @@ export function TheoreticalInquiryPathView({
                   </div>
                   <p className="text-xs text-slate-700">
                     <strong>Dụng cụ / Mô phỏng:</strong>{' '}
-                    {path.step3_problem_solving.step3_2_experimental_verification.experimentalDesign.apparatus.join(', ')}
+                    <MathText
+                      inline
+                      text={path.step3_problem_solving.step3_2_experimental_verification.experimentalDesign.apparatus.join(
+                        ', '
+                      )}
+                    />
                   </p>
                   <p className="text-xs text-slate-700">
                     <strong>Tiến trình đo:</strong>{' '}

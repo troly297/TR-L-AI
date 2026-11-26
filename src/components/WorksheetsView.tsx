@@ -13,6 +13,7 @@ import {
 import type { LessonPlan, Worksheet } from '../types/lessonPlan';
 import { copyTextToClipboard, formatWorksheetAsText } from '../utils/clipboardAndPrint';
 import { exportWorksheetsToDocx } from '../utils/exportWord';
+import { MathText } from './MathText';
 
 interface WorksheetsViewProps {
   plan: LessonPlan;
@@ -134,10 +135,14 @@ export function WorksheetsView({
   return (
     <div className="space-y-6">
       {/* Header & Generator Controls */}
-      <section className="no-print bg-white border border-emerald-200 rounded-xl p-6 space-y-5">
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+      <section className="no-print relative overflow-hidden bg-gradient-to-r from-emerald-50/90 via-white to-cyan-50/90 border border-emerald-300 rounded-2xl shadow-xs p-6 space-y-5">
+        <div
+          aria-hidden="true"
+          className="absolute inset-x-0 top-0 h-1.5 bg-gradient-to-r from-emerald-400 via-teal-500 to-sky-500"
+        />
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pt-1">
           <div className="space-y-1">
-            <h1 className="text-xl font-bold text-slate-900">Thiết kế phiếu học tập</h1>
+            <h1 className="text-xl font-bold text-emerald-950">Thiết kế phiếu học tập</h1>
             <p className="text-sm text-slate-600">
               Tạo phiếu học tập riêng cho từng hoạt động, tùy chỉnh bảng số liệu/sơ đồ và xuất trực tiếp ra Word (.docx) hoặc in phát cho học sinh.
             </p>
@@ -146,16 +151,16 @@ export function WorksheetsView({
             <button
               type="button"
               onClick={addTemplateWorksheetForActivity}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-emerald-900 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 rounded-lg transition-colors whitespace-nowrap"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-bold text-emerald-950 bg-emerald-100/85 hover:bg-emerald-200/85 border border-emerald-300 rounded-xl shadow-2xs transition-colors whitespace-nowrap"
             >
-              <Plus className="w-4 h-4" />
+              <Plus className="w-4 h-4 text-emerald-700" />
               Tạo phiếu mẫu ngay
             </button>
             <button
               type="button"
               onClick={() => window.print()}
               disabled={plan.worksheets.length === 0}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium text-slate-700 bg-slate-50 hover:bg-slate-100 disabled:opacity-50 border border-slate-200 rounded-lg transition-colors whitespace-nowrap"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-slate-700 bg-white hover:bg-sky-50 disabled:opacity-50 border border-sky-200 rounded-xl shadow-2xs transition-colors whitespace-nowrap"
             >
               <Printer className="w-3.5 h-3.5" />
               In phiếu học tập
@@ -164,7 +169,7 @@ export function WorksheetsView({
               type="button"
               disabled={isExporting || plan.worksheets.length === 0}
               onClick={handleExportAll}
-              className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-white bg-sky-600 hover:bg-sky-700 disabled:bg-slate-300 rounded-lg transition-colors whitespace-nowrap"
+              className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-bold text-white bg-gradient-to-r from-sky-500 via-blue-600 to-teal-500 hover:from-sky-600 hover:via-blue-700 hover:to-teal-600 disabled:bg-slate-300 rounded-xl shadow-xs transition-colors whitespace-nowrap"
             >
               <Download className="w-3.5 h-3.5" />
               Tải file Word phiếu (.docx)
@@ -173,7 +178,7 @@ export function WorksheetsView({
         </div>
 
         {/* Create for specific activity + Regenerate all */}
-        <div className="pt-4 border-t border-slate-100 grid grid-cols-1 lg:grid-cols-12 gap-3 items-end">
+        <div className="pt-4 border-t border-emerald-100 grid grid-cols-1 lg:grid-cols-12 gap-3 items-end">
           <div className="lg:col-span-4">
             <label className="block text-xs font-semibold text-slate-700 mb-1">
               Chọn hoạt động cần tạo phiếu học tập:
@@ -181,7 +186,7 @@ export function WorksheetsView({
             <select
               value={selectedActivityId}
               onChange={(e) => setSelectedActivityId(e.target.value)}
-              className="w-full px-3 py-2 text-sm bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-sky-500"
+              className="w-full px-3 py-2 text-sm bg-white border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500"
             >
               {plan.activities.map((a) => (
                 <option key={a.id} value={a.id}>
@@ -200,7 +205,7 @@ export function WorksheetsView({
               placeholder="VD: Thêm bảng thu thập số liệu va chạm và câu hỏi phân tích..."
               value={customInstruction}
               onChange={(e) => setCustomInstruction(e.target.value)}
-              className="w-full px-3 py-2 text-sm bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-sky-500"
+              className="w-full px-3 py-2 text-sm bg-white border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500"
             />
           </div>
 
@@ -209,12 +214,12 @@ export function WorksheetsView({
               type="button"
               disabled={!isOnline || isCreatingSingle || !selectedActivityId}
               onClick={() => onCreateSingleWorksheet(selectedActivityId, customInstruction)}
-              className="flex-1 inline-flex items-center justify-center gap-1.5 px-3.5 py-2 text-xs sm:text-sm font-semibold text-sky-900 bg-sky-50 hover:bg-sky-100 border border-sky-200 disabled:opacity-50 rounded-lg transition-colors whitespace-nowrap"
+              className="flex-1 inline-flex items-center justify-center gap-1.5 px-3.5 py-2 text-xs sm:text-sm font-semibold text-emerald-900 bg-white hover:bg-emerald-50 border border-emerald-300 disabled:opacity-50 rounded-xl shadow-2xs transition-colors whitespace-nowrap"
             >
               {isCreatingSingle ? (
                 <Loader2 className="w-4 h-4 animate-spin" />
               ) : (
-                <Plus className="w-4 h-4" />
+                <Plus className="w-4 h-4 text-emerald-600" />
               )}
               {isCreatingSingle ? 'Đang tạo...' : 'Tạo phiếu bằng AI'}
             </button>
@@ -223,7 +228,7 @@ export function WorksheetsView({
               type="button"
               disabled={!isOnline || isRegenerating}
               onClick={() => onRegenerateWorksheets(customInstruction)}
-              className="flex-1 inline-flex items-center justify-center gap-1.5 px-3.5 py-2 text-xs sm:text-sm font-semibold text-white bg-sky-600 hover:bg-sky-700 disabled:opacity-50 rounded-lg transition-colors whitespace-nowrap"
+              className="flex-1 inline-flex items-center justify-center gap-1.5 px-3.5 py-2 text-xs sm:text-sm font-semibold text-white bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 disabled:opacity-50 rounded-xl shadow-xs transition-colors whitespace-nowrap"
             >
               {isRegenerating ? (
                 <Loader2 className="w-4 h-4 animate-spin" />
@@ -237,10 +242,10 @@ export function WorksheetsView({
       </section>
 
       {plan.worksheets.length === 0 ? (
-        <div className="bg-white border border-slate-200 rounded-xl p-10 text-center space-y-3">
+        <div className="bg-white border border-slate-200 rounded-2xl shadow-xs p-10 text-center space-y-3">
           <p className="text-base font-semibold text-slate-800">Chưa có phiếu học tập nào</p>
           <p className="text-sm text-slate-500 max-w-md mx-auto">
-            Chọn một hoạt động ở trên rồi nhấn “Tạo phiếu cho hoạt động” hoặc “Thêm phiếu thủ công” để bắt đầu thiết kế.
+            Chọn một hoạt động ở trên rồi nhấn “Tạo phiếu mẫu ngay” hoặc “Tạo phiếu bằng AI” để bắt đầu thiết kế.
           </p>
         </div>
       ) : (
@@ -252,11 +257,11 @@ export function WorksheetsView({
             return (
               <article
                 key={ws.id}
-                className="bg-white border border-slate-200 rounded-xl overflow-hidden print-break-avoid"
+                className="bg-white border border-emerald-300 rounded-2xl shadow-xs overflow-hidden print-break-avoid"
               >
-                <div className="px-6 py-4 bg-sky-50/70 border-b border-sky-100 flex flex-wrap items-center justify-between gap-4">
+                <div className="px-6 py-4 bg-gradient-to-r from-emerald-100/80 via-teal-50/70 to-sky-50/70 border-b border-emerald-200 flex flex-wrap items-center justify-between gap-4">
                   <div className="space-y-0.5 min-w-0 flex-1">
-                    <p className="text-xs font-medium text-sky-800 truncate">
+                    <p className="text-xs font-bold text-emerald-900 truncate">
                       Bài học: {ws.lessonTitle || plan.input.lessonTitle || plan.title} · Hoạt động:{' '}
                       {ws.activityTitle}
                     </p>
@@ -336,7 +341,7 @@ export function WorksheetsView({
                           className="mt-1 w-full px-3 py-1.5 border border-slate-300 rounded-lg"
                         />
                       ) : (
-                        <span>{ws.objective}</span>
+                        <MathText text={ws.objective} />
                       )}
                     </div>
                     <div>
@@ -349,7 +354,7 @@ export function WorksheetsView({
                           className="mt-1 w-full px-3 py-1.5 border border-slate-300 rounded-lg"
                         />
                       ) : (
-                        <span>{ws.instructions}</span>
+                        <MathText text={ws.instructions} />
                       )}
                     </div>
                   </div>
@@ -371,11 +376,19 @@ export function WorksheetsView({
                         className="w-full px-3 py-2 border border-slate-300 rounded-lg"
                       />
                     ) : (
-                      <ol className="list-decimal pl-5 space-y-2">
-                        {ws.tasks.map((task, idx) => (
-                          <li key={idx}>{task}</li>
-                        ))}
-                      </ol>
+                      <div className="space-y-2.5 pl-1">
+                        {ws.tasks.map((task, idx) => {
+                          const hasPrefix = /^(Câu\s+\d+|Đề bài|[a-d][.)]|Nhiệm vụ\s+\d+)/i.test(task.trim());
+                          return (
+                            <div
+                              key={idx}
+                              className="p-3 rounded-xl bg-slate-50/80 border border-slate-200/80"
+                            >
+                              <MathText text={hasPrefix ? task : `Nhiệm vụ ${idx + 1}: ${task}`} />
+                            </div>
+                          );
+                        })}
+                      </div>
                     )}
                   </div>
 
@@ -445,16 +458,16 @@ export function WorksheetsView({
                         <p className="font-semibold text-slate-900">4. {ws.dataTable.title}</p>
                       )}
 
-                      <div className="overflow-x-auto border border-slate-300 rounded-lg">
+                      <div className="overflow-x-auto border border-emerald-300 rounded-xl">
                         <table className="w-full text-center border-collapse">
                           <thead>
-                            <tr className="bg-slate-50 border-b border-slate-300 text-xs font-semibold text-slate-800">
+                            <tr className="bg-emerald-100/75 border-b border-emerald-300 text-xs font-bold text-emerald-950">
                               {ws.dataTable.headers.map((header, idx) => (
                                 <th
                                   key={idx}
                                   className="p-2.5 border-r last:border-r-0 border-slate-300"
                                 >
-                                  {header}
+                                  <MathText inline text={header} />
                                 </th>
                               ))}
                             </tr>
@@ -484,7 +497,7 @@ export function WorksheetsView({
                       </div>
                       {ws.dataTable.measurementNote && (
                         <p className="text-xs text-slate-500 italic">
-                          {ws.dataTable.measurementNote}
+                          <MathText inline text={ws.dataTable.measurementNote} />
                         </p>
                       )}
                     </div>
@@ -496,7 +509,10 @@ export function WorksheetsView({
                       <p className="text-xs font-semibold text-slate-800">
                         Khu vực vẽ sơ đồ / biểu diễn vectơ / đồ thị:{' '}
                         <span className="font-normal text-slate-600">
-                          {ws.diagramPrompt || 'Học sinh phác họa hình vẽ minh họa.'}
+                          <MathText
+                            inline
+                            text={ws.diagramPrompt || 'Học sinh phác họa hình vẽ minh họa.'}
+                          />
                         </span>
                       </p>
                       <div className="h-28 border border-dashed border-slate-300 rounded-lg bg-slate-50/40" />
@@ -517,10 +533,10 @@ export function WorksheetsView({
                     </div>
                   </div>
 
-                  <div className="pt-2 border-t border-slate-100 text-xs sm:text-sm">
-                    <span className="font-semibold text-slate-900">
-                      6. Sản phẩm cần hoàn thành:{' '}
-                    </span>
+                  <div className="pt-2 border-t border-slate-100 text-xs sm:text-sm space-y-1">
+                    <p className="font-semibold text-slate-900">
+                      6. Sản phẩm cần hoàn thành:
+                    </p>
                     {isEditing ? (
                       <input
                         type="text"
@@ -531,7 +547,9 @@ export function WorksheetsView({
                         className="mt-1 w-full px-3 py-1.5 border border-slate-300 rounded-lg"
                       />
                     ) : (
-                      <span className="text-slate-700">{ws.expectedProduct}</span>
+                      <div className="text-slate-700 pl-2">
+                        <MathText text={ws.expectedProduct} />
+                      </div>
                     )}
                   </div>
                 </div>

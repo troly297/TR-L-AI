@@ -76,68 +76,115 @@ export function PendulumEnergySim() {
           ctx.scale(dpr, dpr);
           ctx.clearRect(0, 0, w, ht);
 
-          // Crisp lab background
-          ctx.fillStyle = '#f8fafc';
+          // Bright sunlit lab backdrop
+          const bgGrad = ctx.createLinearGradient(0, 0, 0, ht);
+          bgGrad.addColorStop(0, '#f0f9ff');
+          bgGrad.addColorStop(0.75, '#f8fcff');
+          bgGrad.addColorStop(1, '#eef7ff');
+          ctx.fillStyle = bgGrad;
           ctx.fillRect(0, 0, w, ht);
 
           const pivotX = Math.max(220, w * 0.36);
           const pivotY = 44;
-          const pxLen = 88 + lengthM * 62;
+          const pxLen = 84 + lengthM * 58;
           const bobX = pivotX + Math.sin(s.theta) * pxLen;
           const bobY = pivotY + Math.cos(s.theta) * pxLen;
 
-          // Laboratory Retort Stand (vertical post left of arc + base + cross-clamp)
+          // Warm oak lab benchtop
           const standX = pivotX - 165;
-          const baseY = ht - 22;
-          ctx.fillStyle = '#334155';
+          const baseY = ht - 26;
+          const tableGrad = ctx.createLinearGradient(0, baseY + 6, 0, ht);
+          tableGrad.addColorStop(0, '#fde68a');
+          tableGrad.addColorStop(1, '#e7b974');
+          ctx.fillStyle = tableGrad;
           ctx.beginPath();
-          ctx.roundRect(standX - 38, baseY, 150, 12, 3);
-          ctx.fill();
-          ctx.fillStyle = '#64748b';
-          ctx.fillRect(standX - 4, 26, 8, baseY - 26);
-          ctx.fillStyle = '#475569';
-          ctx.fillRect(standX - 6, 36, 178, 8);
-          // Clamp bosshead
-          ctx.fillStyle = '#0f172a';
-          ctx.beginPath();
-          ctx.roundRect(pivotX - 9, 32, 18, 16, 3);
+          ctx.roundRect(12, baseY + 6, w - 24, ht - baseY - 8, [6, 6, 8, 8]);
           ctx.fill();
 
-          // Semi-transparent 180-degree protractor at pivot
-          ctx.save();
-          ctx.fillStyle = 'rgba(224, 242, 254, 0.55)';
-          ctx.strokeStyle = '#7dd3fc';
-          ctx.lineWidth = 1.2;
+          // Soft cast shadow under stand base
+          ctx.fillStyle = 'rgba(148, 86, 20, 0.16)';
           ctx.beginPath();
-          ctx.arc(pivotX, pivotY, 46, 0, Math.PI);
+          ctx.ellipse(standX + 38, baseY + 9, 80, 4, 0, 0, Math.PI * 2);
+          ctx.fill();
+
+          // Laboratory Retort Stand (powder-coated base, chrome vertical rod, horizontal arm, brass thumbscrews)
+          const baseGrad = ctx.createLinearGradient(0, baseY - 4, 0, baseY + 8);
+          baseGrad.addColorStop(0, '#334155');
+          baseGrad.addColorStop(1, '#0f172a');
+          ctx.fillStyle = baseGrad;
+          ctx.beginPath();
+          ctx.roundRect(standX - 38, baseY - 2, 152, 11, 4);
+          ctx.fill();
+
+          const rodGrad = ctx.createLinearGradient(standX - 4, 0, standX + 4, 0);
+          rodGrad.addColorStop(0, '#94a3b8');
+          rodGrad.addColorStop(0.45, '#f8fafc');
+          rodGrad.addColorStop(1, '#475569');
+          ctx.fillStyle = rodGrad;
+          ctx.beginPath();
+          ctx.roundRect(standX - 4, 24, 8, baseY - 24, 3);
+          ctx.fill();
+
+          // Horizontal support rod & bosshead clamp
+          const armGrad = ctx.createLinearGradient(0, 35, 0, 43);
+          armGrad.addColorStop(0, '#cbd5e1');
+          armGrad.addColorStop(0.5, '#f8fafc');
+          armGrad.addColorStop(1, '#64748b');
+          ctx.fillStyle = armGrad;
+          ctx.beginPath();
+          ctx.roundRect(standX - 8, 35, 182, 8, 4);
+          ctx.fill();
+
+          // Bosshead clamps + brass knurled thumbscrews
+          [standX, pivotX].forEach((cx) => {
+            ctx.fillStyle = '#0284c7';
+            ctx.beginPath();
+            ctx.roundRect(cx - 9, 31, 18, 16, 4);
+            ctx.fill();
+            ctx.fillStyle = '#fbbf24';
+            ctx.beginPath();
+            ctx.arc(cx, 31, 3.2, 0, Math.PI * 2);
+            ctx.fill();
+          });
+
+          // Translucent frosted-sky 180-degree acrylic protractor at pivot
+          ctx.save();
+          const protGrad = ctx.createRadialGradient(pivotX, pivotY, 8, pivotX, pivotY, 48);
+          protGrad.addColorStop(0, 'rgba(255, 255, 255, 0.85)');
+          protGrad.addColorStop(1, 'rgba(125, 211, 252, 0.45)');
+          ctx.fillStyle = protGrad;
+          ctx.strokeStyle = '#38bdf8';
+          ctx.lineWidth = 1.4;
+          ctx.beginPath();
+          ctx.arc(pivotX, pivotY, 48, 0, Math.PI);
           ctx.closePath();
           ctx.fill();
           ctx.stroke();
 
           for (let deg = -60; deg <= 60; deg += 15) {
             const radTick = ((90 - deg) * Math.PI) / 180;
-            const r1 = deg % 30 === 0 ? 36 : 40;
+            const r1 = deg % 30 === 0 ? 37 : 42;
             ctx.strokeStyle = '#0369a1';
-            ctx.lineWidth = deg === 0 ? 1.5 : 1;
+            ctx.lineWidth = deg === 0 ? 1.6 : 1;
             ctx.beginPath();
             ctx.moveTo(pivotX + Math.cos(radTick) * r1, pivotY + Math.sin(radTick) * r1);
-            ctx.lineTo(pivotX + Math.cos(radTick) * 46, pivotY + Math.sin(radTick) * 46);
+            ctx.lineTo(pivotX + Math.cos(radTick) * 48, pivotY + Math.sin(radTick) * 48);
             ctx.stroke();
           }
           ctx.restore();
 
           // Equilibrium vertical & trajectory arc
-          ctx.strokeStyle = '#94a3b8';
+          ctx.strokeStyle = 'rgba(2, 132, 199, 0.35)';
           ctx.setLineDash([5, 5]);
-          ctx.lineWidth = 1.2;
+          ctx.lineWidth = 1.3;
           ctx.beginPath();
           ctx.moveTo(pivotX, pivotY);
           ctx.lineTo(pivotX, pivotY + pxLen + 26);
           ctx.stroke();
           ctx.setLineDash([]);
 
-          ctx.strokeStyle = '#cbd5e1';
-          ctx.lineWidth = 1.6;
+          ctx.strokeStyle = 'rgba(14, 165, 233, 0.4)';
+          ctx.lineWidth = 2;
           ctx.beginPath();
           const maxAngleRad = (angleDeg * Math.PI) / 180;
           ctx.arc(
@@ -151,13 +198,13 @@ export function PendulumEnergySim() {
 
           // Angle sector highlight
           if (Math.abs(s.theta) > 0.03) {
-            ctx.fillStyle = 'rgba(2, 132, 199, 0.14)';
+            ctx.fillStyle = 'rgba(14, 165, 233, 0.16)';
             ctx.beginPath();
             ctx.moveTo(pivotX, pivotY);
             ctx.arc(
               pivotX,
               pivotY,
-              44,
+              46,
               Math.min(Math.PI / 2, Math.PI / 2 - s.theta),
               Math.max(Math.PI / 2, Math.PI / 2 - s.theta)
             );
@@ -165,40 +212,48 @@ export function PendulumEnergySim() {
             ctx.fill();
           }
 
-          // String
-          ctx.strokeStyle = '#0f172a';
-          ctx.lineWidth = 2.4;
+          // Smooth braided string
+          ctx.strokeStyle = '#1e293b';
+          ctx.lineWidth = 2.2;
+          ctx.lineCap = 'round';
           ctx.beginPath();
           ctx.moveTo(pivotX, pivotY);
           ctx.lineTo(bobX, bobY);
           ctx.stroke();
 
-          // Pivot pin
-          ctx.fillStyle = '#0284c7';
+          // Brass pivot pin
+          ctx.fillStyle = '#f59e0b';
           ctx.beginPath();
           ctx.arc(pivotX, pivotY, 4.5, 0, Math.PI * 2);
           ctx.fill();
 
-          // Metallic 3D-shaded spherical Bob
+          // Glossy 3D-shaded spherical Bob with soft shadow & catchlight
           const bobRadius = 13 + massKg * 4;
+          ctx.save();
+          ctx.shadowColor = 'rgba(2, 132, 199, 0.28)';
+          ctx.shadowBlur = 10;
+          ctx.shadowOffsetY = 4;
           const bobGrad = ctx.createRadialGradient(
             bobX - bobRadius * 0.35,
             bobY - bobRadius * 0.35,
-            bobRadius * 0.15,
+            bobRadius * 0.1,
             bobX,
             bobY,
             bobRadius
           );
-          bobGrad.addColorStop(0, '#7dd3fc');
-          bobGrad.addColorStop(0.45, '#0284c7');
-          bobGrad.addColorStop(1, '#0c4a6e');
+          bobGrad.addColorStop(0, '#e0f2fe');
+          bobGrad.addColorStop(0.25, '#38bdf8');
+          bobGrad.addColorStop(0.7, '#0284c7');
+          bobGrad.addColorStop(1, '#075985');
           ctx.fillStyle = bobGrad;
           ctx.beginPath();
           ctx.arc(bobX, bobY, bobRadius, 0, Math.PI * 2);
           ctx.fill();
-          ctx.strokeStyle = '#0f172a';
-          ctx.lineWidth = 1.2;
+          ctx.shadowColor = 'transparent';
+          ctx.strokeStyle = '#0c4a6e';
+          ctx.lineWidth = 1.1;
           ctx.stroke();
+          ctx.restore();
 
           // Velocity tangential arrow with arrowhead
           if (Math.abs(v) > 0.08) {
@@ -213,6 +268,7 @@ export function PendulumEnergySim() {
             ctx.strokeStyle = '#059669';
             ctx.fillStyle = '#059669';
             ctx.lineWidth = 2.6;
+            ctx.lineCap = 'round';
             ctx.beginPath();
             ctx.moveTo(bobX, bobY);
             ctx.lineTo(toX, toY);
@@ -232,27 +288,32 @@ export function PendulumEnergySim() {
           // Energy Bar Graph Card on Right
           const panelX = Math.max(pivotX + 190, w - 255);
           const panelW = w - panelX - 20;
-          ctx.fillStyle = '#ffffff';
-          ctx.strokeStyle = '#cbd5e1';
-          ctx.lineWidth = 1.2;
+          ctx.save();
+          ctx.shadowColor = 'rgba(14, 165, 233, 0.12)';
+          ctx.shadowBlur = 12;
+          ctx.fillStyle = 'rgba(255, 255, 255, 0.96)';
+          ctx.strokeStyle = '#7dd3fc';
+          ctx.lineWidth = 1.4;
           ctx.beginPath();
-          ctx.roundRect(panelX, 24, panelW, ht - 48, 10);
+          ctx.roundRect(panelX, 20, panelW, ht - 46, 14);
           ctx.fill();
+          ctx.shadowColor = 'transparent';
           ctx.stroke();
+          ctx.restore();
 
-          ctx.fillStyle = '#0f172a';
+          ctx.fillStyle = '#0c4a6e';
           ctx.font = '700 12px "Plus Jakarta Sans", sans-serif';
           ctx.textAlign = 'left';
-          ctx.fillText('Biểu đồ chuyển hóa năng lượng', panelX + 14, 46);
+          ctx.fillText('Biểu đồ chuyển hóa năng lượng', panelX + 14, 43);
 
           const maxE = Math.max(0.1, massKg * g * lengthM * (1 - Math.cos((angleDeg * Math.PI) / 180)));
           const barMaxH = ht - 125;
-          const barTopY = 66;
+          const barTopY = 62;
           const barW = 36;
           const gap = Math.max(16, (panelW - 44 - 3 * barW) / 2);
 
           // Grid lines
-          ctx.strokeStyle = '#f1f5f9';
+          ctx.strokeStyle = '#e0f2fe';
           ctx.lineWidth = 1;
           for (let i = 0; i <= 4; i++) {
             const gy = barTopY + (barMaxH * i) / 4;
@@ -263,21 +324,24 @@ export function PendulumEnergySim() {
           }
 
           const bars = [
-            { label: 'Wđ', val: ke, color: '#059669', x: panelX + 22 },
-            { label: 'Wt', val: pe, color: '#d97706', x: panelX + 22 + barW + gap },
-            { label: 'Cơ năng', val: ke + pe, color: '#0284c7', x: panelX + 22 + 2 * (barW + gap) },
+            { label: 'Wđ', val: ke, c1: '#34d399', c2: '#059669', x: panelX + 22 },
+            { label: 'Wt', val: pe, c1: '#fbbf24', c2: '#d97706', x: panelX + 22 + barW + gap },
+            { label: 'Cơ năng', val: ke + pe, c1: '#38bdf8', c2: '#0284c7', x: panelX + 22 + 2 * (barW + gap) },
           ];
           bars.forEach((b) => {
             const bh = Math.min(barMaxH, (b.val / maxE) * barMaxH);
-            ctx.fillStyle = '#f1f5f9';
+            ctx.fillStyle = '#f0f9ff';
             ctx.beginPath();
-            ctx.roundRect(b.x, barTopY, barW, barMaxH, 4);
+            ctx.roundRect(b.x, barTopY, barW, barMaxH, 6);
             ctx.fill();
 
             if (bh > 2) {
-              ctx.fillStyle = b.color;
+              const barGrad = ctx.createLinearGradient(0, barTopY + barMaxH - bh, 0, barTopY + barMaxH);
+              barGrad.addColorStop(0, b.c1);
+              barGrad.addColorStop(1, b.c2);
+              ctx.fillStyle = barGrad;
               ctx.beginPath();
-              ctx.roundRect(b.x, barTopY + barMaxH - bh, barW, bh, 4);
+              ctx.roundRect(b.x, barTopY + barMaxH - bh, barW, bh, 6);
               ctx.fill();
             }
 
@@ -286,7 +350,7 @@ export function PendulumEnergySim() {
             ctx.textAlign = 'center';
             ctx.fillText(b.label, b.x + barW / 2, barTopY + barMaxH + 17);
             if (!hideValues) {
-              ctx.fillStyle = '#475569';
+              ctx.fillStyle = '#0369a1';
               ctx.font = '600 10px "IBM Plex Mono", monospace';
               ctx.fillText(`${b.val.toFixed(2)}J`, b.x + barW / 2, barTopY + barMaxH + 31);
             }
@@ -304,10 +368,10 @@ export function PendulumEnergySim() {
   }, [isPlaying, lengthM, massKg, damping, angleDeg, hideValues]);
 
   return (
-    <div className="bg-white border border-slate-200 rounded-xl p-6 space-y-5">
-      <div className="flex flex-wrap items-center justify-between gap-3">
+    <div className="bg-white border border-sky-300 rounded-2xl shadow-xs p-6 space-y-5">
+      <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-sky-100">
         <div>
-          <h2 className="text-lg font-bold text-slate-900">
+          <h2 className="text-lg font-bold text-sky-950">
             Con lắc đơn &amp; Định luật bảo toàn cơ năng (Lớp 10)
           </h2>
           <p className="text-xs sm:text-sm text-slate-600">
@@ -319,7 +383,7 @@ export function PendulumEnergySim() {
           <button
             type="button"
             onClick={() => setHideValues((v) => !v)}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg border border-amber-300 bg-amber-50 text-amber-900 hover:bg-amber-100"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold rounded-xl border border-amber-300 bg-amber-100/85 text-amber-950 hover:bg-amber-200/85"
           >
             {hideValues ? <Eye className="w-3.5 h-3.5" /> : <EyeOff className="w-3.5 h-3.5" />}
             {hideValues ? 'Hiện số liệu sư phạm' : 'Ẩn số liệu để HS dự đoán'}
@@ -327,7 +391,7 @@ export function PendulumEnergySim() {
           <button
             type="button"
             onClick={() => setIsPlaying((p) => !p)}
-            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold text-white bg-sky-600 hover:bg-sky-700 rounded-lg"
+            className="inline-flex items-center gap-1.5 px-4 py-1.5 text-xs font-bold text-white bg-gradient-to-r from-sky-500 via-blue-600 to-teal-500 hover:from-sky-600 hover:via-blue-700 hover:to-teal-600 rounded-xl shadow-xs"
           >
             {isPlaying ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5" />}
             {isPlaying ? 'Tạm dừng' : 'Chạy'}
@@ -335,7 +399,7 @@ export function PendulumEnergySim() {
           <button
             type="button"
             onClick={() => resetSim(angleDeg)}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-lg"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-slate-700 bg-white hover:bg-sky-50 border border-sky-200 rounded-xl"
           >
             <RotateCcw className="w-3.5 h-3.5" />
             Đặt lại

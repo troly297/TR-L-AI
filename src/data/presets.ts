@@ -58,11 +58,11 @@ export const LESSON_PRESETS: LessonPreset[] = [
       grade: '10',
       lessonTitle: 'Động lượng và định luật bảo toàn động lượng',
       textbook: TEXTBOOK_OPTIONS[0],
-      periods: 2,
+      periods: 3,
       learningOutcomes:
-        'Phát biểu được định nghĩa động lượng, nêu được đơn vị (kg.m/s); thực hiện thí nghiệm (hoặc sử dụng mô phỏng va chạm hai xe) để rút ra định luật bảo toàn động lượng trong hệ kín; vận dụng định luật bảo toàn động lượng giải thích chuyển động bằng phản lực và giải bài toán va chạm đàn hồi, va chạm mềm.',
+        'Định nghĩa được xung lượng của lực $\\vec{F}\\Delta t$ ($\\text{N}\\cdot\\text{s}$), động lượng $\\vec{p} = m\\vec{v}$ ($\\text{kg}\\cdot\\text{m/s}$) và nêu cách diễn đạt khác của định luật II Niu-tơn $\\Delta\\vec{p} = \\vec{F}\\Delta t$; Nêu được định nghĩa hệ cô lập (hệ kín) và phát biểu định luật bảo toàn động lượng; Xây dựng và vận dụng công thức va chạm mềm, chuyển động bằng phản lực.',
       coreKnowledge:
-        'Khái niệm động lượng p = m.v; khái niệm hệ kín; định luật bảo toàn động lượng trong hệ kín; phân biệt va chạm đàn hồi và va chạm mềm.',
+        'Xung lượng $\\vec{F}\\Delta t$; Động lượng $\\vec{p} = m\\vec{v}$; Định luật bảo toàn động lượng $\\vec{p}\' = \\vec{p}$; Va chạm mềm $\\vec{v} = \\frac{m_1\\vec{v}_1}{m_1 + m_2}$ và Chuyển động bằng phản lực $\\vec{V} = -\\frac{m}{M}\\vec{v}$.',
       studentProfile:
         'Học sinh lớp 10 đã nắm được các định luật Newton, dễ bị nhầm lẫn giữa tính chất vectơ của động lượng với đại lượng vô hướng như động năng.',
       priorKnowledge:

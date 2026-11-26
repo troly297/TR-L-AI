@@ -562,7 +562,11 @@ function buildInputSummary(input: LessonInput): string {
 - Nội dung kiến thức trọng tâm: ${input.coreKnowledge || 'Xác định các đơn vị kiến thức cốt lõi của bài học'}
 - Đặc điểm và trình độ nhận thức học sinh: ${input.studentProfile || 'Học sinh THPT trình độ trung bình - khá'}
 - Kiến thức nền học sinh đã học: ${input.priorKnowledge || 'Kiến thức Vật lí và Toán liên quan ở các bài/lớp trước'}
-- Phương pháp dạy học đã chọn (BẮT BUỘC THỂ HIỆN RÕ TRONG TIẾN TRÌNH): ${methods.length > 0 ? methods.join(', ') : 'Dạy học nêu và giải quyết vấn đề'}
+- Phương pháp dạy học đã chọn (BẮT BUỘC THỂ HIỆN RÕ TRONG TIẾN TRÌNH): ${
+    methods.length > 1
+      ? `Phương pháp TRỤC CHÍNH = ${methods[0]} | Phương pháp kết hợp bổ trợ = ${methods.slice(1).join(', ')}`
+      : methods[0] || 'Dạy học nêu và giải quyết vấn đề'
+  }
 - Hình thức tổ chức dạy học: ${organizationForms.length > 0 ? organizationForms.join(', ') : 'Nhóm, Cá nhân, Toàn lớp'}
 - Thiết bị dạy học và dụng cụ thí nghiệm hiện có: ${input.equipment || 'Máy chiếu, bảng, dụng cụ thí nghiệm cơ bản ở phòng bộ môn'}
 - Học liệu và tài nguyên có thể khai thác: ${input.availableResources || 'SGK, hình ảnh, mô phỏng trực quan'}
@@ -588,7 +592,7 @@ Yêu cầu chi tiết về cấu trúc đầu ra:
    - Hoạt động 2 (phase: "hinhthanh"): CHÚ TRỌNG NHẤT. Chia thành 2 đến 3 hoạt động thành phần (id: "act-2-1", "act-2-2", ...). Mỗi hoạt động thành phần phải thể hiện rõ chuỗi bước của phương pháp dạy học giáo viên đã chọn trong trường steps[].pedagogicalStage và pedagogicalApproachNote.
    - Hoạt động 3 (phase: "luyentap", id: "act-3"): Luyện tập củng cố kiến thức, kĩ năng.
    - Hoạt động 4 (phase: "vandung", id: "act-4"): Vận dụng vào thực tiễn.
-   Tổng thời lượng durationMinutes của các hoạt động xấp xỉ ${input.periods * 45} phút.
+   QUY ĐỊNH THỜI LƯỢNG: 1 tiết học = 45 phút. Tổng thời lượng durationMinutes của tất cả các hoạt động BẮT BUỘC bằng chính xác ${Math.max(1, Number(input.periods) || 2) * 45} phút (${input.periods || 2} tiết × 45 phút).
 7. worksheets: Tạo 2 đến 3 Phiếu học tập gắn trực tiếp với Hoạt động 1 hoặc các Hoạt động hình thành kiến thức mới (activityId khớp chính xác với id của hoạt động, kèm lessonTitle="${input.lessonTitle}", cognitiveLevels gồm Nhận biết/Thông hiểu/Phân tích/Vận dụng, có dataTable trống hoặc hasDiagramArea=true khi cần vẽ sơ đồ/vectơ/đồ thị). Tuyệt đối KHÔNG điền sẵn số liệu đo giả.
 8. questionGroups: Tạo đủ 5 nhóm câu hỏi theo trình tự nhận thức: goi_mo, kham_pha, phan_tich, van_dung, kiem_tra.
 9. assessmentCriteria: Tạo 4 tiêu chí đánh giá sản phẩm học tập (Rubric 4 mức chuẩn GDPT 2018: Mức 1 Chưa đạt <50%, Mức 2 Đạt 50–<70%, Mức 3 Khá 70–<90%, Mức 4 Rất tốt 90–100%, tổng điểm = 10, tổng weightPercent = 100).
@@ -647,7 +651,41 @@ Yêu cầu chi tiết về cấu trúc đầu ra:
   const parsed = safeParseJson<Record<string, any>>(response.text);
   const now = new Date().toISOString();
 
-  const activities: LessonActivity[] = Array.isArray(parsed.activities) ? parsed.activities : [];
+  const rawActivities: LessonActivity[] = Array.isArray(parsed.activities) ? parsed.activities : [];
+  const targetTotalMinutes = Math.max(1, Math.round(Number(input.periods) || 2)) * 45;
+  const activities: LessonActivity[] = (() => {
+    if (rawActivities.length === 0) return rawActivities;
+    const rawSum = rawActivities.reduce(
+      (s, a) => s + Math.max(1, Number(a.durationMinutes) || 10),
+      0
+    );
+    if (rawSum === targetTotalMinutes) return rawActivities;
+    const scaled = rawActivities.map((a) =>
+      Math.max(5, Math.round(((Math.max(1, Number(a.durationMinutes) || 10) / rawSum) * targetTotalMinutes) / 5) * 5)
+    );
+    let diff = targetTotalMinutes - scaled.reduce((s, v) => s + v, 0);
+    const order = [
+      ...rawActivities.map((a, i) => ({ a, i })).filter((x) => x.a.phase === 'hinhthanh').map((x) => x.i),
+      ...rawActivities.map((_, i) => i),
+    ];
+    let guard = 0;
+    while (diff !== 0 && guard < 300) {
+      for (const idx of order) {
+        if (diff === 0) break;
+        const step = Math.abs(diff) >= 5 ? 5 : 1;
+        if (diff > 0) {
+          scaled[idx] += step;
+          diff -= step;
+        } else if (scaled[idx] > 5) {
+          const dec = Math.min(step, scaled[idx] - 5);
+          scaled[idx] -= dec;
+          diff += dec;
+        }
+      }
+      guard++;
+    }
+    return rawActivities.map((a, idx) => ({ ...a, durationMinutes: scaled[idx] }));
+  })();
   const worksheets: Worksheet[] = (Array.isArray(parsed.worksheets) ? parsed.worksheets : []).map(
     (w: Worksheet, i: number) => ({
       ...w,
@@ -980,6 +1018,7 @@ export async function chatWithContext(params: {
   currentPlan: LessonPlan | null;
   activeTab: string;
   selectedActivityId?: string | null;
+  selectedActivity?: LessonActivity | null;
 }): Promise<{ reply: string; proposedEdit?: ProposedEdit }> {
   const ai = getAiClient();
 
@@ -987,8 +1026,12 @@ export async function chatWithContext(params: {
     ? JSON.stringify({
         title: params.currentPlan.title,
         input: params.currentPlan.input,
+        curriculumVerificationNote: params.currentPlan.curriculumVerificationNote,
         objectives: params.currentPlan.objectives,
-        activities: params.currentPlan.activities.map((a) => ({
+        equipmentPreparation: params.currentPlan.equipmentPreparation,
+        problematicSituation: params.currentPlan.problematicSituation,
+        theoreticalInquiryPath: params.currentPlan.theoreticalInquiryPath,
+        activities: (params.currentPlan.activities || []).map((a) => ({
           id: a.id,
           phase: a.phase,
           title: a.title,
@@ -999,18 +1042,29 @@ export async function chatWithContext(params: {
           pedagogicalApproachNote: a.pedagogicalApproachNote,
           steps: a.steps,
         })),
-        worksheets: params.currentPlan.worksheets.map((w) => ({
+        worksheets: (params.currentPlan.worksheets || []).map((w) => ({
           id: w.id,
           activityId: w.activityId,
           title: w.title,
           objective: w.objective,
+          tasks: w.tasks,
+          expectedProduct: w.expectedProduct,
+        })),
+        questionGroups: (params.currentPlan.questionGroups || []).map((g) => ({
+          category: g.category,
+          categoryLabel: g.categoryLabel,
+          cognitiveLevel: g.cognitiveLevel,
+          questions: g.questions,
         })),
       })
-    : 'Hiện giáo viên chưa tạo kế hoạch bài dạy nào. Nếu giáo viên hỏi kiến thức sư phạm chung, hãy giải đáp rõ ràng và hướng dẫn giáo viên nhập thông tin bài dạy ở mục Soạn kế hoạch bài dạy.';
+    : 'Hiện giáo viên chưa mở kế hoạch bài dạy nào. Hãy giải đáp chính xác câu hỏi Vật lí hoặc sư phạm của giáo viên.';
 
-  const activeActivity = params.currentPlan?.activities.find(
-    (a) => a.id === params.selectedActivityId
-  );
+  const activeActivity =
+    params.selectedActivity ||
+    params.currentPlan?.activities?.find((a) => a.id === params.selectedActivityId) ||
+    params.currentPlan?.activities?.[1] ||
+    params.currentPlan?.activities?.[0] ||
+    null;
 
   const historyText = params.history
     .slice(-8)
@@ -1018,27 +1072,30 @@ export async function chatWithContext(params: {
     .join('\n');
 
   const prompt = `BỐI CẢNH KẾ HOẠCH BÀI DẠY HIỆN TẠI (Khu vực đang mở: ${params.activeTab}${
-    activeActivity ? ` · Hoạt động đang chọn: "${activeActivity.title}" [id=${activeActivity.id}]` : ''
+    activeActivity
+      ? ` · Hoạt động đang chọn: "${activeActivity.title}" [id=${activeActivity.id}]\nChi tiết hoạt động đang chọn: ${JSON.stringify(activeActivity)}`
+      : ''
   }):
 ${planContext}
 
 LỊCH SỬ TRÒ CHUYỆN GẦN ĐÂY:
 ${historyText || '(Bắt đầu cuộc hội thoại)'}
 
-YÊU CẦU MỚI CỦA GIÁO VIÊN:
+YÊU CẦU / CÂU HỎI MỚI CỦA GIÁO VIÊN:
 ${params.userMessage}
 
-HƯỚNG DẪN PHẢN HỒI:
-1. Trả lời trực tiếp, cụ thể theo đúng ngữ cảnh bài dạy và hoạt động hiện có của giáo viên.
-2. Nếu giáo viên chỉ hỏi giải thích, hỏi kiến thức Vật lí, hoặc xin ý kiến kiểm tra tính logic tiến trình mà KHÔNG yêu cầu sửa nội dung cụ thể -> đặt proposedEdit.hasProposal = false, targetType = "none".
+HƯỚNG DẪN PHẢN HỒI BẮT BUỘC:
+1. Trả lời ĐẦY ĐỦ MỌI CÂU HỎI TỰ DO của giáo viên (không giới hạn ở các câu gợi ý).
+2. Nếu giáo viên hỏi về KHÁI NIỆM, ĐỊNH NGHĨA, ĐỊNH LUẬT, CÔNG THỨC, ĐƠN VỊ SI, PHÂN BIỆT ĐẠI LƯỢNG, GIẢI THÍCH HIỆN TƯỢNG VẬT LÍ hoặc KIẾN THỨC SƯ PHẠM (kể cả khái niệm ngoài nội dung có sẵn trong giáo án):
+   - Trình bày chính xác, rõ ràng, có cấu trúc trong trường reply: (a) Khái niệm / Bản chất vật lí, (b) Công thức & Đơn vị chuẩn SI, (c) Ý nghĩa / Điều kiện áp dụng & lưu ý tránh hiểu nhầm cho HS, (d) Ví dụ minh họa thực tế, (e) Liên hệ trực tiếp tới bài học hoặc hoạt động đang mở nếu liên quan.
+   - Đặt proposedEdit.hasProposal = false, targetType = "none", targetId = "", summary = "", rationale = "".
 3. Nếu giáo viên yêu cầu ĐIỀU CHỈNH, BỔ SUNG, VIẾT LẠI, ĐỔI PHƯƠNG PHÁP hoặc TẠO PHIẾU HỌC TẬP cho một phần/hoạt động cụ thể (ví dụ "hoạt động này" khi đang chọn hoạt động id=${
     activeActivity?.id || 'act-2-1'
   }):
    - Không tự ý làm mất hay thay đổi toàn bộ các phần khác.
    - Đặt proposedEdit.hasProposal = true.
    - Chọn đúng targetType ("activity" | "worksheet" | "objectives" | "questionGroup") và targetId tương ứng.
-   - Điền summary và rationale.
-   - Điền ĐÚNG trường cập nhật tương ứng (updatedActivity / updatedWorksheet / updatedObjectives / updatedQuestionGroup).
+   - Điền summary, rationale và đúng trường cập nhật (updatedActivity / updatedWorksheet / updatedObjectives / updatedQuestionGroup).
    - Trong reply, giải thích rõ những điểm đã điều chỉnh để giáo viên xem trước và quyết định Chấp nhận hoặc Từ chối.`;
 
   const response = await withRetry(() =>

@@ -111,19 +111,23 @@ export const CURRICULUM_CATALOG: CurriculumCatalogItem[] = [
     periods: 3,
     ppctSessions: 'Tiết 52–54',
     digitalCompetencies: [
-      '5.2.NC1a: Khai thác mô phỏng va chạm đàn hồi và va chạm mềm hai xe đệm khí',
-      '3.1.NC1b: Ghi bảng số liệu v₁, v₂ trước – sau va chạm và kiểm chứng Σp_trước = Σp_sau',
+      '5.2.NC1a: Khai thác thí nghiệm ảo và mô phỏng va chạm hai xe đệm khí minh họa xung lượng và bảo toàn động lượng',
+      '3.1.NC1b: Ghi bảng kết quả thí nghiệm và đối chiếu công thức va chạm mềm, chuyển động bằng phản lực',
     ],
     stemActivity: 'Thiết kế tên lửa nước minh họa chuyển động bằng phản lực',
-    experiments: ['TN1: Va chạm đàn hồi (Bảng 29.1)', 'TN2: Va chạm mềm (Bảng 29.2)'],
+    experiments: [
+      'Thí nghiệm kiểm chứng định luật bảo toàn động lượng',
+      'Thí nghiệm va chạm giữa các quả cầu treo trên sợi dây',
+    ],
     simulationId: 'momentum',
     learningOutcomes:
-      'Định nghĩa được động lượng p = m·v và nêu đơn vị kg·m/s; thực hiện thí nghiệm/mô phỏng va chạm hai xe để rút ra định luật bảo toàn động lượng của hệ kín; phân biệt va chạm đàn hồi và va chạm mềm; giải thích chuyển động bằng phản lực.',
+      'Định nghĩa được xung lượng của lực $\\vec{F}\\Delta t$ ($\\text{N}\\cdot\\text{s}$), động lượng $\\vec{p} = m\\vec{v}$ ($\\text{kg}\\cdot\\text{m/s}$) và nêu cách diễn đạt khác của định luật II Niu-tơn $\\Delta\\vec{p} = \\vec{F}\\Delta t$; Nêu được định nghĩa hệ cô lập (hệ kín) và phát biểu định luật bảo toàn động lượng đối với hệ hai vật hay nhiều vật; Xây dựng và vận dụng được công thức cho bài toán va chạm mềm và chuyển động bằng phản lực (tên lửa, súng giật khi bắn).',
     coreKnowledge:
-      'Động lượng vectơ p = m·v; xung lượng lực F·Δt = Δp; hệ kín; định luật bảo toàn động lượng p₁ + p₂ = p₁′ + p₂′; va chạm đàn hồi và va chạm mềm.',
-    priorKnowledge: 'Định luật II, III Newton, động năng, năng lượng.',
-    equipment: 'Đệm không khí với 2 xe trượt, cổng quang điện hoặc mô phỏng Va chạm 1D ngoại tuyến.',
-    recommendedMethods: ['Dạy học thực nghiệm', 'Dạy học nêu và giải quyết vấn đề', 'Dạy học mô hình hóa'],
+      'Xung lượng của lực $\\vec{F}\\Delta t$ ($\\text{N}\\cdot\\text{s}$); Động lượng $\\vec{p} = m\\vec{v}$ ($\\text{kg}\\cdot\\text{m/s}$); Liên hệ $\\Delta\\vec{p} = \\vec{F}\\Delta t$; Hệ cô lập (hệ kín); Định luật bảo toàn động lượng $\\vec{p}_1 + \\vec{p}_2 + \\dots + \\vec{p}_n = \\text{không đổi}$ ($\\vec{p}\' = \\vec{p}$); Va chạm mềm $\\vec{v} = \\frac{m_1\\vec{v}_1}{m_1 + m_2}$ và Chuyển động bằng phản lực $\\vec{V} = -\\frac{m}{M}\\vec{v}$.',
+    priorKnowledge: 'Gia tốc, các định luật Niu-tơn.',
+    equipment:
+      'Dụng cụ thí nghiệm kiểm chứng định luật bảo toàn động lượng; Thí nghiệm va chạm giữa các quả cầu treo trên sợi dây; Bảng ghi kết quả thí nghiệm; Bài giảng PowerPoint (thí nghiệm ảo & hình ảnh minh họa) và Phiếu học tập số 1–5.',
+    recommendedMethods: ['Dạy học nêu và giải quyết vấn đề', 'Dạy học thực nghiệm', 'Dạy học hợp tác'],
   },
 
   // LỚP 11

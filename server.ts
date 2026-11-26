@@ -123,7 +123,14 @@ app.post('/api/resources/search', async (req, res) => {
 
 app.post('/api/chat', async (req, res) => {
   try {
-    const { userMessage, history, currentPlan, activeTab, selectedActivityId } = req.body ?? {};
+    const {
+      userMessage,
+      history,
+      currentPlan,
+      activeTab,
+      selectedActivityId,
+      selectedActivity,
+    } = req.body ?? {};
     if (!userMessage?.trim()) {
       res.status(400).json({ error: 'Vui lòng nhập nội dung câu hỏi hoặc yêu cầu chỉnh sửa.' });
       return;
@@ -134,6 +141,7 @@ app.post('/api/chat', async (req, res) => {
       currentPlan: currentPlan || null,
       activeTab: String(activeTab || 'plan'),
       selectedActivityId: selectedActivityId || null,
+      selectedActivity: selectedActivity || null,
     });
     res.json(result);
   } catch (err) {

@@ -112,10 +112,15 @@ export function NewtonSecondLawSim() {
     ctx.scale(dpr, dpr);
     ctx.clearRect(0, 0, w, h);
 
-    // Subtle lab grid backdrop
-    ctx.fillStyle = '#f8fafc';
+    // Warm daylight physics lab backdrop
+    const bgGrad = ctx.createLinearGradient(0, 0, 0, h);
+    bgGrad.addColorStop(0, '#f0f9ff');
+    bgGrad.addColorStop(0.7, '#f8fcff');
+    bgGrad.addColorStop(1, '#eef7ff');
+    ctx.fillStyle = bgGrad;
     ctx.fillRect(0, 0, w, h);
-    ctx.strokeStyle = '#e2e8f0';
+
+    ctx.strokeStyle = 'rgba(14, 165, 233, 0.08)';
     ctx.lineWidth = 0.8;
     for (let gx = 40; gx < w; gx += 40) {
       ctx.beginPath();
@@ -125,153 +130,237 @@ export function NewtonSecondLawSim() {
     }
 
     const trackStart = 52;
-    const trackEnd = w - 105;
+    const trackEnd = w - 115;
     const trackLen = trackEnd - trackStart;
-    const trackY = h - 68;
+    const trackY = h - 72;
+    const tableY = trackY + 46;
 
-    // Aluminum optical bench support legs
-    ctx.fillStyle = '#475569';
-    ctx.fillRect(trackStart + 18, trackY + 12, 12, 34);
-    ctx.fillRect(trackEnd - 30, trackY + 12, 12, 34);
-    ctx.fillStyle = '#334155';
-    ctx.fillRect(trackStart + 8, trackY + 44, 32, 6);
-    ctx.fillRect(trackEnd - 40, trackY + 44, 32, 6);
-
-    // Metallic aluminum track rail
-    const railGrad = ctx.createLinearGradient(0, trackY, 0, trackY + 14);
-    railGrad.addColorStop(0, '#cbd5e1');
-    railGrad.addColorStop(0.5, '#f1f5f9');
-    railGrad.addColorStop(1, '#94a3b8');
-    ctx.fillStyle = railGrad;
-    ctx.fillRect(trackStart, trackY, trackLen, 14);
-    ctx.strokeStyle = '#64748b';
+    // Warm maple-oak lab benchtop
+    const tableGrad = ctx.createLinearGradient(0, tableY, 0, h);
+    tableGrad.addColorStop(0, '#fde68a');
+    tableGrad.addColorStop(0.25, '#f5d08a');
+    tableGrad.addColorStop(1, '#e7b974');
+    ctx.fillStyle = tableGrad;
+    ctx.beginPath();
+    ctx.roundRect(10, tableY, w - 76, h - tableY - 4, [6, 6, 8, 8]);
+    ctx.fill();
+    ctx.strokeStyle = '#d97706';
     ctx.lineWidth = 1;
-    ctx.strokeRect(trackStart, trackY, trackLen, 14);
+    ctx.stroke();
+
+    // Aluminum optical bench support legs with rubber feet
+    [trackStart + 20, trackEnd - 32].forEach((lx) => {
+      const legGrad = ctx.createLinearGradient(lx, 0, lx + 12, 0);
+      legGrad.addColorStop(0, '#64748b');
+      legGrad.addColorStop(0.5, '#cbd5e1');
+      legGrad.addColorStop(1, '#475569');
+      ctx.fillStyle = legGrad;
+      ctx.fillRect(lx, trackY + 13, 12, 30);
+      ctx.fillStyle = '#1e293b';
+      ctx.beginPath();
+      ctx.roundRect(lx - 10, tableY - 5, 32, 6, 3);
+      ctx.fill();
+    });
+
+    // Metallic aluminum track rail with glossy edge
+    const railGrad = ctx.createLinearGradient(0, trackY, 0, trackY + 15);
+    railGrad.addColorStop(0, '#f8fafc');
+    railGrad.addColorStop(0.35, '#cbd5e1');
+    railGrad.addColorStop(0.55, '#0369a1');
+    railGrad.addColorStop(1, '#0f172a');
+    ctx.fillStyle = railGrad;
+    ctx.beginPath();
+    ctx.roundRect(trackStart, trackY, trackLen, 15, 4);
+    ctx.fill();
+    ctx.strokeStyle = '#334155';
+    ctx.lineWidth = 1;
+    ctx.stroke();
+
+    // End bumper left
+    ctx.fillStyle = '#f97316';
+    ctx.beginPath();
+    ctx.roundRect(trackStart, trackY - 12, 6, 27, 2);
+    ctx.fill();
 
     // Ruler ticks (0m to 12m)
     const usableSpan = trackLen - 90;
     for (let m = 0; m <= 12; m += 1) {
-      const rx = trackStart + 16 + (m / 12) * usableSpan;
+      const rx = trackStart + 18 + (m / 12) * usableSpan;
       const major = m % 2 === 0;
-      ctx.fillStyle = major ? '#334155' : '#94a3b8';
-      ctx.fillRect(rx, trackY + 1, 1.4, major ? 8 : 5);
+      ctx.fillStyle = major ? '#e0f2fe' : '#94a3b8';
+      ctx.fillRect(rx, trackY + 2, 1.4, major ? 8 : 5);
       if (major) {
-        ctx.font = '600 10.5px "IBM Plex Mono", monospace';
+        ctx.font = '700 10px "IBM Plex Mono", monospace';
         ctx.textAlign = 'center';
-        ctx.fillStyle = '#475569';
-        ctx.fillText(`${m}m`, rx, trackY + 28);
+        ctx.fillStyle = '#0c4a6e';
+        ctx.fillText(`${m}m`, rx, trackY + 29);
       }
     }
 
-    // Photogate sensor at x = 6m
-    const gateX = trackStart + 16 + (6 / 12) * usableSpan;
-    ctx.fillStyle = 'rgba(15, 23, 42, 0.85)';
-    ctx.fillRect(gateX - 5, trackY - 62, 10, 62);
-    ctx.fillStyle = state.x >= 6 ? '#10b981' : '#f59e0b';
+    // Photogate sensor arch at x = 6m
+    const gateX = trackStart + 18 + (6 / 12) * usableSpan;
+    ctx.fillStyle = '#0284c7';
     ctx.beginPath();
-    ctx.arc(gateX, trackY - 54, 3, 0, Math.PI * 2);
+    ctx.roundRect(gateX - 6, trackY - 64, 12, 64, [5, 5, 0, 0]);
+    ctx.fill();
+    ctx.fillStyle = state.x >= 6 ? '#22c55e' : '#fde047';
+    ctx.beginPath();
+    ctx.arc(gateX, trackY - 54, 3.6, 0, Math.PI * 2);
     ctx.fill();
 
-    // Pulley at right end of bench
-    const pulleyX = trackEnd + 16;
+    // Brass clamp & spoked pulley at right end of bench
+    const pulleyX = trackEnd + 18;
     const pulleyY = trackY - 12;
-    ctx.strokeStyle = '#475569';
-    ctx.lineWidth = 4;
+    ctx.strokeStyle = '#64748b';
+    ctx.lineWidth = 4.5;
+    ctx.lineCap = 'round';
     ctx.beginPath();
-    ctx.moveTo(trackEnd - 4, trackY + 4);
+    ctx.moveTo(trackEnd - 4, trackY + 5);
     ctx.lineTo(pulleyX, pulleyY);
     ctx.stroke();
 
-    ctx.fillStyle = '#e2e8f0';
-    ctx.strokeStyle = '#334155';
-    ctx.lineWidth = 2;
+    const pulGrad = ctx.createRadialGradient(pulleyX - 3, pulleyY - 3, 2, pulleyX, pulleyY, 14);
+    pulGrad.addColorStop(0, '#ffffff');
+    pulGrad.addColorStop(0.65, '#bae6fd');
+    pulGrad.addColorStop(1, '#0284c7');
+    ctx.fillStyle = pulGrad;
+    ctx.strokeStyle = '#0369a1';
+    ctx.lineWidth = 1.8;
     ctx.beginPath();
-    ctx.arc(pulleyX, pulleyY, 12, 0, Math.PI * 2);
+    ctx.arc(pulleyX, pulleyY, 13, 0, Math.PI * 2);
     ctx.fill();
     ctx.stroke();
-    ctx.fillStyle = '#0f172a';
+
+    // Rotating spokes tied to state.x
+    const pulAngle = state.x * 3.5;
+    ctx.strokeStyle = '#0c4a6e';
+    ctx.lineWidth = 1.3;
+    for (let k = 0; k < 3; k++) {
+      const a = pulAngle + (k * Math.PI) / 3;
+      ctx.beginPath();
+      ctx.moveTo(pulleyX - Math.cos(a) * 10, pulleyY - Math.sin(a) * 10);
+      ctx.lineTo(pulleyX + Math.cos(a) * 10, pulleyY + Math.sin(a) * 10);
+      ctx.stroke();
+    }
+    ctx.fillStyle = '#f59e0b';
     ctx.beginPath();
-    ctx.arc(pulleyX, pulleyY, 3, 0, Math.PI * 2);
+    ctx.arc(pulleyX, pulleyY, 3.2, 0, Math.PI * 2);
     ctx.fill();
 
     // Cart position
-    const cartW = 84;
+    const cartW = 88;
     const cartH = 38;
-    const cartX = trackStart + 16 + (state.x / 12) * usableSpan;
+    const cartX = trackStart + 18 + (state.x / 12) * usableSpan;
     const cartTop = trackY - cartH - 8;
 
-    // String from cart through pulley to hanging force weight
+    // Braided cord from cart through pulley to hanging weight hanger
     const hookY = cartTop + cartH / 2;
     ctx.strokeStyle = '#475569';
-    ctx.lineWidth = 1.6;
+    ctx.lineWidth = 1.8;
     ctx.beginPath();
     ctx.moveTo(cartX + cartW, hookY);
-    ctx.lineTo(pulleyX, pulleyY - 12);
+    ctx.lineTo(pulleyX, pulleyY - 13);
     ctx.stroke();
 
-    const hangDrop = Math.min(h - pulleyY - 38, 22 + (state.x / 12) * 58);
-    const weightY = pulleyY + 12 + hangDrop;
+    const hangDrop = Math.min(h - pulleyY - 46, 20 + (state.x / 12) * 58);
+    const weightY = pulleyY + 13 + hangDrop;
     ctx.beginPath();
-    ctx.moveTo(pulleyX + 12, pulleyY);
-    ctx.lineTo(pulleyX + 12, weightY);
+    ctx.moveTo(pulleyX + 13, pulleyY);
+    ctx.lineTo(pulleyX + 13, weightY);
     ctx.stroke();
 
-    // Hanging force mass block
-    const weightH = 18 + forceN * 1.4;
-    ctx.fillStyle = '#d97706';
-    ctx.strokeStyle = '#92400e';
-    ctx.lineWidth = 1.5;
+    // Hanging slotted brass weight discs
+    const discNum = Math.max(1, Math.min(5, Math.round(forceN / 2)));
+    const weightH = 12 + discNum * 4.2;
+    // Hanger hook & stem
+    ctx.strokeStyle = '#64748b';
+    ctx.lineWidth = 2;
     ctx.beginPath();
-    ctx.roundRect(pulleyX + 1, weightY, 22, weightH, 3);
-    ctx.fill();
+    ctx.moveTo(pulleyX + 13, weightY);
+    ctx.lineTo(pulleyX + 13, weightY + weightH);
     ctx.stroke();
+    for (let d = 0; d < discNum; d++) {
+      const wg = ctx.createLinearGradient(pulleyX + 1, 0, pulleyX + 25, 0);
+      wg.addColorStop(0, '#d97706');
+      wg.addColorStop(0.5, '#fde047');
+      wg.addColorStop(1, '#b45309');
+      ctx.fillStyle = wg;
+      ctx.beginPath();
+      ctx.roundRect(pulleyX + 1, weightY + 6 + d * 4.4, 24, 3.8, 1.5);
+      ctx.fill();
+    }
     ctx.fillStyle = '#92400e';
     ctx.font = '700 10.5px "IBM Plex Mono", monospace';
     ctx.textAlign = 'center';
-    ctx.fillText(`${forceN.toFixed(1)}N`, pulleyX + 12, weightY + weightH + 13);
+    ctx.fillText(`${forceN.toFixed(1)}N`, pulleyX + 13, weightY + weightH + 14);
 
     // Stacked brass mass plates inside cart proportional to massKg
     const plateCount = Math.round(massKg * 2);
+    ctx.fillStyle = '#94a3b8';
+    ctx.fillRect(cartX + cartW / 2 - 2, cartTop - plateCount * 4.5 - 6, 4, plateCount * 4.5 + 6);
     for (let i = 0; i < plateCount; i++) {
       const py = cartTop - 5 - i * 4.5;
-      ctx.fillStyle = i % 2 === 0 ? '#f59e0b' : '#d97706';
-      ctx.strokeStyle = '#78350f';
-      ctx.lineWidth = 0.8;
-      ctx.fillRect(cartX + 14, py, cartW - 28, 4);
-      ctx.strokeRect(cartX + 14, py, cartW - 28, 4);
+      const pg = ctx.createLinearGradient(cartX + 14, 0, cartX + cartW - 14, 0);
+      pg.addColorStop(0, '#d97706');
+      pg.addColorStop(0.5, '#fde047');
+      pg.addColorStop(1, '#b45309');
+      ctx.fillStyle = pg;
+      ctx.beginPath();
+      ctx.roundRect(cartX + 16, py, cartW - 32, 4, 1.5);
+      ctx.fill();
     }
 
-    // Cart body with gradient
+    // Cart body with smooth glossy gradient & soft shadow
+    ctx.save();
+    ctx.shadowColor = 'rgba(2, 132, 199, 0.22)';
+    ctx.shadowBlur = 8;
+    ctx.shadowOffsetY = 3;
     const cartGrad = ctx.createLinearGradient(cartX, cartTop, cartX, cartTop + cartH);
-    cartGrad.addColorStop(0, '#0284c7');
+    cartGrad.addColorStop(0, '#38bdf8');
+    cartGrad.addColorStop(0.45, '#0284c7');
     cartGrad.addColorStop(1, '#0369a1');
     ctx.fillStyle = cartGrad;
     ctx.strokeStyle = '#0c4a6e';
-    ctx.lineWidth = 1.8;
+    ctx.lineWidth = 1.4;
     ctx.beginPath();
-    ctx.roundRect(cartX, cartTop, cartW, cartH, 7);
+    ctx.roundRect(cartX, cartTop, cartW, cartH, 10);
     ctx.fill();
+    ctx.shadowColor = 'transparent';
     ctx.stroke();
+
+    // Glossy specular strip
+    ctx.fillStyle = 'rgba(255,255,255,0.28)';
+    ctx.beginPath();
+    ctx.roundRect(cartX + 5, cartTop + 3, cartW - 10, 6, 3);
+    ctx.fill();
+    ctx.restore();
 
     ctx.fillStyle = '#ffffff';
     ctx.font = '700 12px "Plus Jakarta Sans", sans-serif';
     ctx.textAlign = 'center';
-    ctx.fillText(`m = ${massKg.toFixed(1)} kg`, cartX + cartW / 2, cartTop + 23);
+    ctx.fillText(`m = ${massKg.toFixed(1)} kg`, cartX + cartW / 2, cartTop + 24);
 
-    // Metallic spoked wheels
-    [cartX + 18, cartX + cartW - 18].forEach((wx) => {
+    // Metallic spoked wheels spinning with distance x
+    const wheelAngle = state.x * 4;
+    [cartX + 19, cartX + cartW - 19].forEach((wx) => {
       const wy = trackY - 5;
       ctx.fillStyle = '#1e293b';
       ctx.beginPath();
-      ctx.arc(wx, wy, 7.5, 0, Math.PI * 2);
+      ctx.arc(wx, wy, 8, 0, Math.PI * 2);
       ctx.fill();
-      ctx.fillStyle = '#cbd5e1';
+      ctx.fillStyle = '#e0f2fe';
       ctx.beginPath();
-      ctx.arc(wx, wy, 3, 0, Math.PI * 2);
+      ctx.arc(wx, wy, 4.5, 0, Math.PI * 2);
       ctx.fill();
+      ctx.strokeStyle = '#0369a1';
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.moveTo(wx - Math.cos(wheelAngle) * 4, wy - Math.sin(wheelAngle) * 4);
+      ctx.lineTo(wx + Math.cos(wheelAngle) * 4, wy + Math.sin(wheelAngle) * 4);
+      ctx.stroke();
     });
 
-    // Force & Acceleration Vectors
+    // Force & Velocity Vectors
     const fArrowLen = 28 + forceN * 10;
     drawVectorArrow(
       ctx,
@@ -297,9 +386,9 @@ export function NewtonSecondLawSim() {
       );
     }
 
-    // Top-left status tag
-    ctx.fillStyle = '#0f172a';
-    ctx.font = '600 11.5px "IBM Plex Mono", monospace';
+    // Top-left crisp readout
+    ctx.fillStyle = '#0c4a6e';
+    ctx.font = '700 11.5px "IBM Plex Mono", monospace';
     ctx.textAlign = 'left';
     ctx.fillText(`a = F/m = ${accel.toFixed(2)} m/s²`, 16, 22);
 
@@ -320,10 +409,10 @@ export function NewtonSecondLawSim() {
   };
 
   return (
-    <div className="bg-white border border-slate-200 rounded-xl p-6 space-y-5">
-      <div className="flex flex-wrap items-center justify-between gap-3">
+    <div className="bg-white border border-sky-300 rounded-2xl shadow-xs p-6 space-y-5">
+      <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-sky-100">
         <div>
-          <h2 className="text-lg font-bold text-slate-900">
+          <h2 className="text-lg font-bold text-sky-950">
             Khảo sát Định luật II Newton: a = F / m (Lớp 10)
           </h2>
           <p className="text-xs sm:text-sm text-slate-600">
@@ -335,7 +424,7 @@ export function NewtonSecondLawSim() {
           <button
             type="button"
             onClick={() => setIsPlaying((p) => !p)}
-            className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-white bg-sky-600 hover:bg-sky-700 rounded-lg"
+            className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-bold text-white bg-gradient-to-r from-sky-500 via-blue-600 to-teal-500 hover:from-sky-600 hover:via-blue-700 hover:to-teal-600 rounded-xl shadow-xs"
           >
             {isPlaying ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5" />}
             {isPlaying ? 'Tạm dừng' : 'Thả xe chạy'}
@@ -343,15 +432,15 @@ export function NewtonSecondLawSim() {
           <button
             type="button"
             onClick={recordTrial}
-            className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-emerald-800 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 rounded-lg"
+            className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-bold text-emerald-950 bg-emerald-100/85 hover:bg-emerald-200/85 border border-emerald-300 rounded-xl"
           >
-            <Plus className="w-3.5 h-3.5" />
+            <Plus className="w-3.5 h-3.5 text-emerald-700" />
             Ghi nhận lần đo
           </button>
           <button
             type="button"
             onClick={reset}
-            className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-lg"
+            className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-slate-700 bg-white hover:bg-sky-50 border border-sky-200 rounded-xl"
           >
             <RotateCcw className="w-3.5 h-3.5" />
             Đặt lại

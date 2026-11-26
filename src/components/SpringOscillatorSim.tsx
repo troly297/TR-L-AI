@@ -37,34 +37,62 @@ export function SpringOscillatorSim() {
     ctx.save();
     ctx.scale(dpr, dpr);
     ctx.clearRect(0, 0, width, height);
-    ctx.fillStyle = '#f8fafc';
+
+    // Soft bright daylight backdrop
+    const bgGrad = ctx.createLinearGradient(0, 0, 0, height);
+    bgGrad.addColorStop(0, '#f0f9ff');
+    bgGrad.addColorStop(0.7, '#f8fcff');
+    bgGrad.addColorStop(1, '#eef7ff');
+    ctx.fillStyle = bgGrad;
     ctx.fillRect(0, 0, width, height);
 
     const x = amplitude * Math.cos(omega * t);
     const v = -amplitude * omega * Math.sin(omega * t);
-    const eqX = Math.max(195, width * 0.38);
+    const eqX = Math.max(195, width * 0.37);
     const scalePx = 560; // px per meter
     const blockCenterX = eqX + x * scalePx;
     const trackY = height * 0.48;
     const ampPx = amplitude * scalePx;
 
-    // Concrete hatched wall left
-    ctx.fillStyle = '#334155';
-    ctx.fillRect(24, trackY - 58, 14, 96);
-    ctx.strokeStyle = '#64748b';
-    ctx.lineWidth = 1.2;
-    for (let hy = trackY - 54; hy < trackY + 34; hy += 10) {
-      ctx.beginPath();
-      ctx.moveTo(14, hy + 8);
-      ctx.lineTo(24, hy);
-      ctx.stroke();
-    }
+    // Warm oak workbench top below guide track
+    const tableY = trackY + 34;
+    const tableGrad = ctx.createLinearGradient(0, tableY, 0, height);
+    tableGrad.addColorStop(0, '#fde68a');
+    tableGrad.addColorStop(1, '#e7b974');
+    ctx.fillStyle = tableGrad;
+    ctx.beginPath();
+    ctx.roundRect(12, tableY, eqX + 165, height - tableY - 12, [6, 6, 8, 8]);
+    ctx.fill();
 
-    // Horizontal track bench & ruler axis
-    ctx.fillStyle = '#cbd5e1';
-    ctx.fillRect(24, trackY + 24, eqX + 140, 8);
-    ctx.strokeStyle = '#94a3b8';
-    ctx.lineWidth = 1;
+    // Brushed steel mounting bracket with hex bolts on left
+    const wallGrad = ctx.createLinearGradient(16, 0, 38, 0);
+    wallGrad.addColorStop(0, '#475569');
+    wallGrad.addColorStop(0.5, '#94a3b8');
+    wallGrad.addColorStop(1, '#334155');
+    ctx.fillStyle = wallGrad;
+    ctx.beginPath();
+    ctx.roundRect(22, trackY - 58, 16, 94, 4);
+    ctx.fill();
+    // Anchor bolts
+    [trackY - 44, trackY + 20].forEach((by) => {
+      ctx.fillStyle = '#fbbf24';
+      ctx.beginPath();
+      ctx.arc(30, by, 3.2, 0, Math.PI * 2);
+      ctx.fill();
+    });
+
+    // Chrome guide track & axis line
+    const railGrad = ctx.createLinearGradient(0, trackY + 24, 0, trackY + 33);
+    railGrad.addColorStop(0, '#f8fafc');
+    railGrad.addColorStop(0.5, '#cbd5e1');
+    railGrad.addColorStop(1, '#64748b');
+    ctx.fillStyle = railGrad;
+    ctx.beginPath();
+    ctx.roundRect(22, trackY + 24, eqX + 150, 9, 3);
+    ctx.fill();
+
+    ctx.strokeStyle = '#78350f';
+    ctx.lineWidth = 1.2;
     ctx.beginPath();
     ctx.moveTo(eqX - ampPx - 18, trackY + 52);
     ctx.lineTo(eqX + ampPx + 24, trackY + 52);
@@ -78,9 +106,9 @@ export function SpringOscillatorSim() {
     ].forEach((mk) => {
       ctx.save();
       ctx.setLineDash([4, 4]);
-      ctx.strokeStyle = mk.color === '#0369a1' ? '#64748b' : '#cbd5e1';
+      ctx.strokeStyle = mk.color === '#0369a1' ? '#0284c7' : '#f59e0b';
       ctx.beginPath();
-      ctx.moveTo(mk.px, 28);
+      ctx.moveTo(mk.px, 24);
       ctx.lineTo(mk.px, trackY + 52);
       ctx.stroke();
       ctx.restore();
@@ -91,24 +119,43 @@ export function SpringOscillatorSim() {
       ctx.fillText(mk.lbl, mk.px, trackY + 68);
     });
 
-    // Smooth sinusoidal helical spring coils
+    // 3D shaded sinusoidal helical steel spring
     const startX = 38;
     const endX = blockCenterX - 28;
-    const springGrad = ctx.createLinearGradient(0, trackY - 14, 0, trackY + 14);
-    springGrad.addColorStop(0, '#0284c7');
-    springGrad.addColorStop(0.5, '#38bdf8');
-    springGrad.addColorStop(1, '#0369a1');
-    ctx.strokeStyle = springGrad;
-    ctx.lineWidth = 2.6;
-    ctx.lineJoin = 'round';
-    ctx.beginPath();
     const lead = 12;
-    ctx.moveTo(startX, trackY);
-    ctx.lineTo(startX + lead, trackY);
     const coilStart = startX + lead;
     const coilSpan = Math.max(24, endX - lead - coilStart);
     const turns = 11;
-    const samples = 140;
+    const samples = 160;
+
+    // Soft shadow under spring
+    ctx.save();
+    ctx.strokeStyle = 'rgba(15, 23, 42, 0.14)';
+    ctx.lineWidth = 4;
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    ctx.beginPath();
+    ctx.moveTo(startX, trackY + 3);
+    ctx.lineTo(startX + lead, trackY + 3);
+    for (let i = 0; i <= samples; i++) {
+      const u = i / samples;
+      ctx.lineTo(coilStart + u * coilSpan, trackY + 3 + Math.sin(u * turns * Math.PI * 2) * 13);
+    }
+    ctx.lineTo(endX, trackY + 3);
+    ctx.stroke();
+    ctx.restore();
+
+    const springGrad = ctx.createLinearGradient(0, trackY - 14, 0, trackY + 14);
+    springGrad.addColorStop(0, '#0284c7');
+    springGrad.addColorStop(0.45, '#7dd3fc');
+    springGrad.addColorStop(1, '#0369a1');
+    ctx.strokeStyle = springGrad;
+    ctx.lineWidth = 3.2;
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    ctx.beginPath();
+    ctx.moveTo(startX, trackY);
+    ctx.lineTo(startX + lead, trackY);
     for (let i = 0; i <= samples; i++) {
       const u = i / samples;
       const px = coilStart + u * coilSpan;
@@ -118,25 +165,48 @@ export function SpringOscillatorSim() {
     ctx.lineTo(endX, trackY);
     ctx.stroke();
 
-    // Mass block with metallic emerald gradient and roller wheels
-    const blockW = 54;
+    // Spring hook eyelet on block
+    ctx.fillStyle = '#f59e0b';
+    ctx.beginPath();
+    ctx.arc(endX, trackY, 3.5, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Glossy emerald-teal mass block with specular reflection & roller bearings
+    const blockW = 56;
     const blockH = 44;
-    const blockGrad = ctx.createLinearGradient(endX, trackY - 22, endX, trackY + 22);
-    blockGrad.addColorStop(0, '#10b981');
+    ctx.save();
+    ctx.shadowColor = 'rgba(16, 185, 129, 0.25)';
+    ctx.shadowBlur = 8;
+    ctx.shadowOffsetY = 3;
+    const blockGrad = ctx.createLinearGradient(endX, trackY - 24, endX, trackY + 20);
+    blockGrad.addColorStop(0, '#34d399');
+    blockGrad.addColorStop(0.45, '#10b981');
     blockGrad.addColorStop(1, '#047857');
     ctx.fillStyle = blockGrad;
     ctx.strokeStyle = '#065f46';
-    ctx.lineWidth = 1.8;
+    ctx.lineWidth = 1.4;
     ctx.beginPath();
-    ctx.roundRect(endX, trackY - 24, blockW, blockH, 7);
+    ctx.roundRect(endX, trackY - 24, blockW, blockH, 10);
     ctx.fill();
+    ctx.shadowColor = 'transparent';
     ctx.stroke();
 
-    // Small rollers
+    ctx.fillStyle = 'rgba(255,255,255,0.3)';
+    ctx.beginPath();
+    ctx.roundRect(endX + 5, trackY - 21, blockW - 10, 6, 3);
+    ctx.fill();
+    ctx.restore();
+
+    // Linear bearing rollers
     ctx.fillStyle = '#1e293b';
     ctx.beginPath();
-    ctx.arc(endX + 12, trackY + 22, 3.5, 0, Math.PI * 2);
-    ctx.arc(endX + blockW - 12, trackY + 22, 3.5, 0, Math.PI * 2);
+    ctx.arc(endX + 13, trackY + 22, 4, 0, Math.PI * 2);
+    ctx.arc(endX + blockW - 13, trackY + 22, 4, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#e0f2fe';
+    ctx.beginPath();
+    ctx.arc(endX + 13, trackY + 22, 1.6, 0, Math.PI * 2);
+    ctx.arc(endX + blockW - 13, trackY + 22, 1.6, 0, Math.PI * 2);
     ctx.fill();
 
     ctx.fillStyle = '#ffffff';
@@ -153,7 +223,8 @@ export function SpringOscillatorSim() {
       const vy = trackY - 38;
       ctx.strokeStyle = '#0284c7';
       ctx.fillStyle = '#0284c7';
-      ctx.lineWidth = 2.4;
+      ctx.lineWidth = 2.6;
+      ctx.lineCap = 'round';
       ctx.beginPath();
       ctx.moveTo(vx1, vy);
       ctx.lineTo(vx2, vy);
@@ -168,33 +239,41 @@ export function SpringOscillatorSim() {
       ctx.fillText(`v`, vx1 + vLen / 2, vy - 7);
     }
 
-    // Energy Card on Right Side (spacious, non-overlapping)
+    // Energy Card on Right Side
     const cardW = 195;
     const cardX = width - cardW - 16;
-    ctx.fillStyle = '#ffffff';
-    ctx.strokeStyle = '#cbd5e1';
-    ctx.lineWidth = 1.2;
+    ctx.save();
+    ctx.shadowColor = 'rgba(14, 165, 233, 0.14)';
+    ctx.shadowBlur = 12;
+    ctx.fillStyle = 'rgba(255,255,255,0.96)';
+    ctx.strokeStyle = '#7dd3fc';
+    ctx.lineWidth = 1.4;
     ctx.beginPath();
-    ctx.roundRect(cardX, 18, cardW, height - 36, 10);
+    ctx.roundRect(cardX, 18, cardW, height - 36, 14);
     ctx.fill();
+    ctx.shadowColor = 'transparent';
     ctx.stroke();
+    ctx.restore();
 
-    ctx.fillStyle = '#0f172a';
+    ctx.fillStyle = '#0c4a6e';
     ctx.font = '700 11.5px "Plus Jakarta Sans", sans-serif';
     ctx.textAlign = 'left';
     ctx.fillText('Năng lượng dao động', cardX + 14, 38);
 
     const barBaseY = height - 46;
     const barMaxH = height - 102;
-    const drawBar = (bx: number, ratio: number, color: string, lbl: string) => {
+    const drawBar = (bx: number, ratio: number, c1: string, c2: string, lbl: string) => {
       const bh = Math.max(2, ratio * barMaxH);
-      ctx.fillStyle = '#f1f5f9';
+      ctx.fillStyle = '#f0f9ff';
       ctx.beginPath();
-      ctx.roundRect(bx, barBaseY - barMaxH, 32, barMaxH, 4);
+      ctx.roundRect(bx, barBaseY - barMaxH, 32, barMaxH, 6);
       ctx.fill();
-      ctx.fillStyle = color;
+      const grad = ctx.createLinearGradient(0, barBaseY - bh, 0, barBaseY);
+      grad.addColorStop(0, c1);
+      grad.addColorStop(1, c2);
+      ctx.fillStyle = grad;
       ctx.beginPath();
-      ctx.roundRect(bx, barBaseY - bh, 32, bh, 4);
+      ctx.roundRect(bx, barBaseY - bh, 32, bh, 6);
       ctx.fill();
       ctx.fillStyle = '#0f172a';
       ctx.font = '700 11px "Plus Jakarta Sans", sans-serif';
@@ -206,9 +285,9 @@ export function SpringOscillatorSim() {
     const curX = amplitude * Math.cos(omega * t);
     const potE = 0.5 * stiffness * curX * curX;
     const kinE = Math.max(0, totalEnergy - potE);
-    drawBar(cardX + 20, kinE / eMax, '#0284c7', 'Wđ');
-    drawBar(cardX + 80, potE / eMax, '#d97706', 'Wt');
-    drawBar(cardX + 140, 1, '#059669', 'W');
+    drawBar(cardX + 20, kinE / eMax, '#38bdf8', '#0284c7', 'Wđ');
+    drawBar(cardX + 80, potE / eMax, '#fbbf24', '#d97706', 'Wt');
+    drawBar(cardX + 140, 1, '#34d399', '#059669', 'W');
 
     ctx.restore();
   };
@@ -242,13 +321,13 @@ export function SpringOscillatorSim() {
 
   return (
     <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
-      <div className="xl:col-span-8 bg-white border border-sky-200 rounded-xl overflow-hidden">
-        <div className="px-5 py-3.5 bg-sky-50/70 border-b border-sky-100 flex flex-wrap items-center justify-between gap-3">
+      <div className="xl:col-span-8 bg-white border border-sky-300 rounded-2xl shadow-xs overflow-hidden">
+        <div className="px-5 py-3.5 bg-gradient-to-r from-sky-100/85 via-cyan-50/70 to-emerald-50/70 border-b border-sky-200 flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h2 className="text-base sm:text-lg font-bold text-slate-900">
+            <h2 className="text-base sm:text-lg font-bold text-sky-950">
               Mô phỏng: Con lắc lò xo – Dao động điều hòa và Chuyển hóa năng lượng
             </h2>
-            <p className="text-xs text-slate-600 font-mono tabular-nums">
+            <p className="text-xs text-slate-700 font-mono tabular-nums">
               T = {period.toFixed(2)} s · ω = {omega.toFixed(2)} rad/s · t = {time.toFixed(2)} s
             </p>
           </div>
@@ -256,7 +335,7 @@ export function SpringOscillatorSim() {
             <button
               type="button"
               onClick={() => setIsRunning((v) => !v)}
-              className="inline-flex items-center gap-1.5 px-4 py-2 text-xs sm:text-sm font-semibold text-white bg-sky-600 hover:bg-sky-700 rounded-lg"
+              className="inline-flex items-center gap-1.5 px-4 py-2 text-xs sm:text-sm font-bold text-white bg-gradient-to-r from-sky-500 via-blue-600 to-teal-500 hover:from-sky-600 hover:via-blue-700 hover:to-teal-600 rounded-xl shadow-xs"
             >
               {isRunning ? <Pause className="w-4 h-4" /> : <Play className="w-4 h-4" />}
               {isRunning ? 'Tạm dừng' : 'Chạy'}
@@ -264,7 +343,7 @@ export function SpringOscillatorSim() {
             <button
               type="button"
               onClick={reset}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs sm:text-sm font-medium text-slate-700 bg-white hover:bg-slate-100 border border-slate-200 rounded-lg"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs sm:text-sm font-semibold text-slate-700 bg-white hover:bg-sky-50 border border-sky-200 rounded-xl"
             >
               <RotateCcw className="w-4 h-4" />
               Đặt lại
@@ -275,7 +354,7 @@ export function SpringOscillatorSim() {
         <div className="p-4">
           <canvas
             ref={canvasRef}
-            className="w-full h-[265px] rounded-lg border border-slate-200 block"
+            className="w-full h-[265px] rounded-xl border border-sky-200 block"
           />
         </div>
 
